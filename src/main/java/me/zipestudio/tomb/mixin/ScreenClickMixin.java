@@ -27,8 +27,10 @@ public class ScreenClickMixin {
     @Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true)
     private void tomb$profileClick(Style style, CallbackInfoReturnable<Boolean> cir) {
         if (style == null || style.getClickEvent() == null) return;
+
         ClickEvent event = style.getClickEvent();
         if (event.getAction() != ClickEvent.Action.RUN_COMMAND) return;
+
         if (ProfileShare.handleClick(event.getValue())) cir.setReturnValue(true);
     }
 }

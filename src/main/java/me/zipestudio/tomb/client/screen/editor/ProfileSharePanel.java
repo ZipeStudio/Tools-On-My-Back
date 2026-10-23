@@ -1,6 +1,7 @@
 package me.zipestudio.tomb.client.screen.editor;
 
 import me.zipestudio.tomb.TOMBServer;
+import me.zipestudio.tomb.client.TOMBClient;
 import me.zipestudio.tomb.config.ProfileCodec;
 import me.zipestudio.tomb.config.ToolEntry;
 import net.minecraft.ChatFormatting;
@@ -14,6 +15,8 @@ import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
 
 public final class ProfileSharePanel {
+
+    private static final int PASTE_LIMIT = 32767;
 
     public interface Host {
         ToolEntry selected();
@@ -58,6 +61,7 @@ public final class ProfileSharePanel {
     }
 
     private void buildChoice(EditorLayout.Column column, Consumer<AbstractWidget> sink) {
+
         EditorLayout.Slot entrySlot = column.full();
         this.asEntryButton = Button.builder(
                         TOMBServer.text("editor.paste.as_entry").withStyle(ChatFormatting.GOLD),
@@ -73,6 +77,7 @@ public final class ProfileSharePanel {
                         ignored -> applySettings())
                 .bounds(settingsSlot.x(), settingsSlot.y(), settingsSlot.width(), settingsSlot.height()).build();
         this.settingsButton.active = canApply;
+
         sink.accept(EditorWidgets.tip(settingsButton, canApply
                 ? TOMBServer.text("editor.paste.settings_only.tooltip")
                 : TOMBServer.text("editor.paste.settings_only.tooltip").append(Component.literal("\n"))
@@ -81,6 +86,7 @@ public final class ProfileSharePanel {
 
     private void buildShareRows(EditorLayout.Column column, Consumer<AbstractWidget> sink,
                                 EditorWidgets widgets) {
+
         EditorLayout.Slot shareSlot = column.full();
         this.shareButton = Button.builder(TOMBServer.text("editor.share"), ignored -> copyToClipboard())
                 .bounds(shareSlot.x(), shareSlot.y(), shareSlot.width(), shareSlot.height()).build();
@@ -89,17 +95,20 @@ public final class ProfileSharePanel {
         EditorLayout.Slot pasteSlot = column.full();
         this.pasteBox = new EditBox(font, pasteSlot.x(), pasteSlot.y(), pasteSlot.width(), pasteSlot.height(),
                 TOMBServer.text("editor.paste"));
-        this.pasteBox.setMaxLength(512);
+        this.pasteBox.setMaxLength(PASTE_LIMIT);
         widgets.hint(this.pasteBox, font, "editor.paste.hint");
+
         this.pasteBox.setResponder(value -> {
             if (!ProfileCodec.firstToken(value).isEmpty()) pendingImport = value;
         });
+
         EditorWidgets.tip(this.pasteBox, TOMBServer.text("editor.paste.tooltip"));
         sink.accept(this.pasteBox);
     }
 
     public void refreshShare(boolean dirty, boolean hasSelection) {
         if (shareButton == null) return;
+
         shareButton.active = !dirty && hasSelection;
         EditorWidgets.tip(shareButton, dirty
                 ? TOMBServer.text("editor.share.tooltip").append(Component.literal("\n"))
@@ -109,13 +118,23 @@ public final class ProfileSharePanel {
 
     public void tick() {
         if (pendingImport == null) return;
+
         String text = pendingImport;
         pendingImport = null;
-        ToolEntry imported = ProfileCodec.decode(ProfileCodec.firstToken(text));
+
+        ToolEntry imported;
+        try {
+            imported = ProfileCodec.decode(ProfileCodec.firstToken(text));
+        } catch (RuntimeException broken) {
+            TOMBClient.LOGGER.warn("Could not read the pasted profile", broken);
+            imported = null;
+        }
+
         if (imported == null) {
             host.notice(TOMBServer.text("editor.paste.invalid"));
             return;
         }
+
         pendingProfile = imported;
         host.rebuild();
     }
@@ -124,6 +143,7 @@ public final class ProfileSharePanel {
         if (pendingProfile == null) return;
         if (asEntryButton != null && asEntryButton.isMouseOver(mouseX, mouseY)) return;
         if (settingsButton != null && settingsButton.isMouseOver(mouseX, mouseY)) return;
+
         pendingProfile = null;
         host.rebuild();
     }
@@ -131,6 +151,7 @@ public final class ProfileSharePanel {
     private void applyAsEntry() {
         ToolEntry profile = pendingProfile;
         pendingProfile = null;
+
         if (profile != null) host.applyProfileAsEntry(profile);
         host.rebuild();
     }
@@ -138,6 +159,7 @@ public final class ProfileSharePanel {
     private void applySettings() {
         ToolEntry profile = pendingProfile;
         pendingProfile = null;
+
         if (profile != null) host.applyProfileSettings(profile);
         host.rebuild();
     }
@@ -145,10 +167,15 @@ public final class ProfileSharePanel {
     private void copyToClipboard() {
         ToolEntry current = host.selected();
         if (current == null || minecraft == null) return;
-        String payload = ProfileCodec.encode(current);
-        minecraft.keyboardHandler.setClipboard(payload);
-        host.notice(payload.length() > ProfileCodec.CHAT_LIMIT
-                ? TOMBServer.text("editor.share.copied_long", payload.length(), ProfileCodec.CHAT_LIMIT)
-                : TOMBServer.text("editor.share.copied"));
+
+        try {
+            minecraft.keyboardHandler.setClipboard(ProfileCodec.encode(current));
+        } catch (RuntimeException broken) {
+            TOMBClient.LOGGER.warn("Could not copy the profile", broken);
+            host.notice(TOMBServer.text("editor.share.failed"));
+            return;
+        }
+
+        host.notice(TOMBServer.text("editor.share.copied"));
     }
 }

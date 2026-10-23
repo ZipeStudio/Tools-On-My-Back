@@ -14,6 +14,7 @@ public final class EditorLayout {
     public static final int GROUP_GAP = 5;
     public static final int HEADING_HEIGHT = 11;
     public static final int FRAME_PAD = 5;
+    public static final int HELP_SIZE = 14;
     public static final int SPLIT_GAP = 7;
     public static final int CELL_SIZE = 18;
     public static final int GRID_GUTTER = 6;
@@ -58,7 +59,8 @@ public final class EditorLayout {
     public int thirdWidth;
     public int thirdWidthLast;
 
-    public void measure(int screenWidth, int screenHeight, EditorPainter painter) {
+    public void measure(int screenWidth, int screenHeight) {
+
         this.contentWidth = Math.min(screenWidth, MAX_WIDTH);
         this.contentHeight = Math.min(screenHeight, MAX_HEIGHT);
         this.guiLeft = (screenWidth - contentWidth) / 2;
@@ -82,17 +84,21 @@ public final class EditorLayout {
         this.frameTop = guiTop + 20;
         this.frameBottom = bottomRowY - 5;
 
-        painter.panel(leftFrameLeft, frameTop, leftFrameRight, frameBottom);
-        painter.panel(rightFrameLeft, frameTop, rightFrameRight, frameBottom);
-
         this.previewTop = frameTop;
         this.previewBottom = frameBottom;
         this.previewLeft = leftFrameRight + PREVIEW_GUTTER;
         this.previewRight = Math.max(previewLeft, rightFrameLeft - PREVIEW_GUTTER);
+    }
+
+    public void columnFrames(EditorPainter painter) {
+        painter.panel(leftFrameLeft, frameTop, leftFrameRight, frameBottom);
+        painter.panel(rightFrameLeft, frameTop, rightFrameRight, frameBottom);
+
         if (previewVisible) painter.frame(previewLeft, previewTop, previewRight, previewBottom);
     }
 
     private void shareWidth(int span) {
+
         this.previewVisible = true;
         this.leftWidth = LEFT_WIDTH;
         this.rightWidth = RIGHT_WIDTH;
@@ -106,6 +112,7 @@ public final class EditorLayout {
         if (deficit <= leftSlack + rightSlack) {
             int fromRight = Math.min(rightSlack, (deficit * rightSlack + leftSlack + rightSlack - 1)
                     / (leftSlack + rightSlack));
+
             this.rightWidth -= fromRight;
             this.leftWidth -= Math.min(leftSlack, deficit - fromRight);
             return;
@@ -114,6 +121,7 @@ public final class EditorLayout {
         this.previewVisible = false;
         this.leftWidth = LEFT_WIDTH;
         this.rightWidth = RIGHT_WIDTH;
+
         int overflow = leftWidth + rightWidth - (span - 4 * FRAME_PAD - GAP);
         if (overflow > 0) {
             this.leftWidth = Math.max(1, leftWidth - (overflow + 1) / 2);
@@ -122,13 +130,21 @@ public final class EditorLayout {
     }
 
     public void titleRules(EditorPainter painter, Font font, Component title) {
+
         int middle = guiLeft + contentWidth / 2;
         int ruleY = guiTop + 12;
         int halfTitle = font.width(title) / 2 + 8;
+
         int left = guiLeft + LEFT_X - FRAME_PAD;
-        int right = guiLeft + contentWidth - LEFT_X + FRAME_PAD;
+        int right = guiLeft + contentWidth - LEFT_X + FRAME_PAD - HELP_SIZE - FRAME_PAD;
+
         if (middle - halfTitle > left) painter.rule(left, ruleY, middle - halfTitle - left);
         if (right > middle + halfTitle) painter.rule(middle + halfTitle, ruleY, right - middle - halfTitle);
+    }
+
+    public Slot helpButton() {
+        int right = guiLeft + contentWidth - LEFT_X + FRAME_PAD;
+        return new Slot(right - HELP_SIZE, guiTop + 12 - HELP_SIZE / 2, HELP_SIZE, HELP_SIZE);
     }
 
     public int titleY() {
@@ -139,12 +155,24 @@ public final class EditorLayout {
         return guiLeft + contentWidth / 2;
     }
 
-    public Column leftColumn(EditorPainter painter) {
-        return new Column(painter, leftColumnX, leftWidth, frameTop + FRAME_PAD, this);
+    public Column leftColumn(EditorPainter painter, int scroll) {
+        return new Column(painter, leftColumnX, leftWidth, frameTop + FRAME_PAD - scroll, this);
     }
 
-    public Column rightColumn(EditorPainter painter) {
-        return new Column(painter, rightColumnX, rightWidth, frameTop + FRAME_PAD, this);
+    public Column rightColumn(EditorPainter painter, int scroll) {
+        return new Column(painter, rightColumnX, rightWidth, frameTop + FRAME_PAD - scroll, this);
+    }
+
+    public int viewTop() {
+        return frameTop + 1;
+    }
+
+    public int viewBottom() {
+        return frameBottom - 1;
+    }
+
+    public int viewHeight() {
+        return frameBottom - frameTop;
     }
 
     public record Slot(int x, int y, int width, int height) {

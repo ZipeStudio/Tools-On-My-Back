@@ -94,6 +94,7 @@ public class LeafyConfig {
 
 	public void save() {
 		for (ToolEntry entry : getTools()) ConfigHandler.pruneComponents(entry);
+
 		ConfigUtils.saveConfig(this, CODEC, CONFIG_FILE, LOGGER, KEY_ORDER);
 	}
 

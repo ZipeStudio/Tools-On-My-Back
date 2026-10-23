@@ -46,6 +46,7 @@ public class ChatListenerMixin {
         //? if <26.1 {
         /*if (remote) return;
         *///?}
+
         Component rewritten = ProfileShare.rewriteComponent(message);
         if (rewritten == null) return;
 

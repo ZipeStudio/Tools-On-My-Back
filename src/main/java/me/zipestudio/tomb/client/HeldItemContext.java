@@ -1,6 +1,8 @@
 package me.zipestudio.tomb.client;
 
 import me.zipestudio.tomb.config.ConfigHandler;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 public class HeldItemContext {
@@ -45,6 +47,18 @@ public class HeldItemContext {
         }
 
         activeMain = main;
+    }
+
+    public void forgetIfGone(Player player) {
+        if (previousMain.isEmpty()) return;
+        if (ConfigHandler.areStacksEqual(player.containerMenu.getCarried(), previousMain)) return;
+
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            if (ConfigHandler.areStacksEqual(inventory.getItem(slot), previousMain)) return;
+        }
+
+        previousMain = ItemStack.EMPTY;
     }
 
     public void markItemDropped(ItemStack dropped) {

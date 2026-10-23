@@ -26,8 +26,6 @@ import java.util.function.Function;
 public final class EditorWidgets {
 
     public static final long HOVER_DELAY_MS = 500L;
-    private static final Duration TOOLTIP_DELAY = Duration.ofMillis(HOVER_DELAY_MS);
-    private static final String REVERT_KEY = "editor.hint.revert";
     private static final String UNSUPPORTED_KEY = "editor.hint.unsupported";
     private static final int COLOUR_HINT = 0xFF555555;
 
@@ -64,6 +62,7 @@ public final class EditorWidgets {
             box.setHint(text);
             return;
         }
+
         hints.add(new Hint(box, text));
     }
 
@@ -71,21 +70,28 @@ public final class EditorWidgets {
         for (Hint hint : hints) {
             EditBox box = hint.box();
             if (!box.getValue().isEmpty() || !box.visible) continue;
+
             int left = box.getX() + 4;
             int right = left + box.getInnerWidth();
             int top = box.getY() + (box.getHeight() - 8) / 2;
+
             painter.scrollingText(hint.text(), left, box.getY(), right,
                     box.getY() + box.getHeight(), top, COLOUR_HINT);
         }
     }
 
     public static <T extends AbstractWidget> T tip(T widget, Component text) {
+        return tip(widget, text, HOVER_DELAY_MS);
+    }
+
+    public static <T extends AbstractWidget> T tip(T widget, Component text, long delayMs) {
         widget.setTooltip(Tooltip.create(text));
         //? if >=1.21 {
-        widget.setTooltipDelay(TOOLTIP_DELAY);
+        widget.setTooltipDelay(Duration.ofMillis(delayMs));
         //?} else {
-        /*widget.setTooltipDelay((int) HOVER_DELAY_MS);
+        /*widget.setTooltipDelay((int) delayMs);
         *///?}
+
         return widget;
     }
 
@@ -93,6 +99,7 @@ public final class EditorWidgets {
         Button widget = Button.builder(TOMBServer.text(key), ignored -> action.run())
                 .bounds(slot.x(), slot.y(), slot.width(), slot.height())
                 .build();
+
         tip(widget, TOMBServer.text(key + ".tooltip"));
         host.addWidget(widget);
         return widget;
@@ -103,15 +110,18 @@ public final class EditorWidgets {
     }
 
     public AbstractWidget flag(Slot slot, FlagProperty property, boolean available) {
+
         ToolEntry entry = host.selected();
         AbstractWidget widget = CycleButton.onOffBuilder(entry != null && property.getter().get(entry))
                 .create(slot.x(), slot.y(), slot.width(), slot.height(), property.label(),
                         (button, value) -> {
                             ToolEntry current = host.selected();
                             if (current == null) return;
+
                             property.setter().set(current, value);
                             host.previewChanged();
                         });
+
         if (available) {
             register(widget, property.tooltip(), property::copy, property::same, property.inResetEntry());
         } else {
@@ -120,11 +130,13 @@ public final class EditorWidgets {
                     .append(TOMBServer.text(UNSUPPORTED_KEY)));
             host.addWidget(widget);
         }
+
         return widget;
     }
 
     public FloatSlider slider(Slot slot, FloatProperty property) {
         FloatSlider widget = new FloatSlider(slot, property, host::selected, host::previewChanged);
+
         register(widget, property.tooltip(), property::copy, property::same, true);
         sliders.add(widget);
         return widget;
@@ -134,6 +146,7 @@ public final class EditorWidgets {
         AbstractWidget widget = CycleButton.onOffBuilder(initial)
                 .create(slot.x(), slot.y(), slot.width(), slot.height(), TOMBServer.text(key),
                         (button, value) -> writer.write(value));
+
         return tip(widget, TOMBServer.text(key + ".tooltip"));
     }
 
@@ -155,7 +168,7 @@ public final class EditorWidgets {
     public void register(AbstractWidget widget, MutableComponent tooltip,
                          BiConsumer<ToolEntry, ToolEntry> restore,
                          BiPredicate<ToolEntry, ToolEntry> same, boolean inResetEntry) {
-        tip(widget, tooltip.append(Component.literal("\n")).append(TOMBServer.text(REVERT_KEY)));
+        tip(widget, tooltip);
         host.addWidget(widget);
         resetTargets.add(new ResetTarget(widget, restore, same, inResetEntry));
     }
@@ -163,12 +176,15 @@ public final class EditorWidgets {
     public boolean restoreSaved(double mouseX, double mouseY) {
         for (ResetTarget target : resetTargets) {
             if (!target.widget().isMouseOver(mouseX, mouseY)) continue;
+
             ToolEntry saved = host.savedReference();
             ToolEntry current = host.selected();
             boolean atSaved = saved != null && current != null && target.same().test(saved, current);
+
             apply(target, atSaved ? host.defaultsReference() : saved);
             return true;
         }
+
         return false;
     }
 
@@ -185,12 +201,14 @@ public final class EditorWidgets {
                 return true;
             }
         }
+
         return false;
     }
 
     private void apply(ResetTarget target, ToolEntry reference) {
         ToolEntry current = host.selected();
         if (current == null || reference == null) return;
+
         target.restore().accept(reference, current);
         host.previewChanged();
     }

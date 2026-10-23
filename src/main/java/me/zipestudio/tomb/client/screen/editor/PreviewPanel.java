@@ -27,6 +27,7 @@ public final class PreviewPanel {
     private static final float ZOOM_MAX = 2.5f;
     private static final float ZOOM_STEP = 0.1f;
     private static final float PITCH_LIMIT = 25f;
+    private static final long MS_PER_TICK = 50L;
     private static final int COLOUR_GLASS = 0x66000000;
     private static final int COLOUR_NOTICE = 0xFFAAAAAA;
 
@@ -62,13 +63,13 @@ public final class PreviewPanel {
     private float yaw;
     private float pitch;
     private float zoom = 1f;
-    private long hoverSince;
 
     private CameraPose pose = CameraPose.STANDING;
     private Subject subject = Subject.YOU;
     private boolean showCape = true;
 
     private RemotePlayer dummy;
+    private final long bornAt = System.currentTimeMillis();
 
     private final List<AbstractWidget> overlayControls = new ArrayList<>();
 
@@ -87,6 +88,7 @@ public final class PreviewPanel {
 
     public void buildControls(Consumer<AbstractWidget> sink, Runnable onChanged) {
         if (!visible) return;
+
         int x = left + EditorLayout.OVERLAY_PAD;
         int y = bottom - EditorLayout.OVERLAY_PAD - (3 * EditorLayout.OVERLAY_HEIGHT + 4);
 
@@ -133,6 +135,7 @@ public final class PreviewPanel {
         for (AbstractWidget widget : overlayControls) {
             if (widget.isMouseOver(mouseX, mouseY)) return true;
         }
+
         return false;
     }
 
@@ -148,24 +151,17 @@ public final class PreviewPanel {
 
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (!over(mouseX, mouseY)) return false;
-        zoom = Mth.clamp(zoom + (float) Math.signum(scrollY) * ZOOM_STEP, ZOOM_MIN, ZOOM_MAX);
+
+        zoom =Mth.clamp(zoom + (float) Math.signum(scrollY) * ZOOM_STEP, ZOOM_MIN, ZOOM_MAX);
         return true;
     }
 
     public boolean mouseDragged(double mouseX, double mouseY, double dragX, double dragY) {
         if (!over(mouseX, mouseY)) return false;
-        yaw -= (float) dragX;
+
+        yaw -=(float) dragX;
         pitch = Mth.clamp(pitch - (float) dragY, -PITCH_LIMIT, PITCH_LIMIT);
         return true;
-    }
-
-    public boolean hintDue(int mouseX, int mouseY) {
-        if (!overModel(mouseX, mouseY)) {
-            hoverSince = 0L;
-            return false;
-        }
-        if (hoverSince == 0L) hoverSince = System.currentTimeMillis();
-        return System.currentTimeMillis() - hoverSince >= EditorWidgets.HOVER_DELAY_MS;
     }
 
     public boolean unavailable() {
@@ -189,12 +185,15 @@ public final class PreviewPanel {
             case STEVE -> new GameProfile(PreviewCompat.defaultSkinUuid(false), "Steve");
             case ALEX -> new GameProfile(PreviewCompat.defaultSkinUuid(true), "Alex");
         };
+
         dummy = new PreviewDummy(minecraft.level, profile);
         dummy.setId(minecraft.player.getId());
         TOMBClient.PREVIEW_DUMMY = dummy;
+
         dummy.setCustomNameVisible(false);
         PreviewCompat.hideNameTag(dummy, minecraft.player);
         PreviewCompat.seedCape(dummy);
+
         return dummy;
     }
 
@@ -208,6 +207,7 @@ public final class PreviewPanel {
         public boolean isModelPartShown(PlayerModelPart part) {
             if (part == PlayerModelPart.CAPE && !showCape) return false;
             if (minecraft.player != null) return minecraft.player.isModelPartShown(part);
+
             return super.isModelPartShown(part);
         }
 
@@ -220,17 +220,20 @@ public final class PreviewPanel {
 
     public void drawGlass(EditorPainter painter) {
         if (!visible) return;
+
         painter.fill(left, top, right, bottom, COLOUR_GLASS);
     }
 
     public void drawNotice(EditorPainter painter) {
         if (!visible) return;
+
         painter.centeredText(TOMBServer.text("editor.hint.no_world"), (left + right) / 2,
                 (top + bottom) / 2 - 4, COLOUR_NOTICE);
     }
 
-    public void render(EditorPainter painter, float partialTick) {
+    public void render(EditorPainter painter) {
         if (!visible || unavailable()) return;
+
         LivingEntity entity = dummyPlayer();
         if (entity == null) return;
 
@@ -239,7 +242,9 @@ public final class PreviewPanel {
         float fitted = Mth.clamp(Math.min(boxHeight * 3f / 7f, boxWidth * 4f / 5f), 45f, 100f);
         float scale = fitted * zoom;
 
-        entity.tickCount++;
+        long age = System.currentTimeMillis() - bornAt;
+        entity.tickCount = (int) (age / MS_PER_TICK);
+        float partialTick = (age % MS_PER_TICK) / (float) MS_PER_TICK;
         entity.setOnGround(true);
 
         boolean crouching = pose == CameraPose.SNEAKING;
@@ -257,6 +262,7 @@ public final class PreviewPanel {
         Quaternionf modelPose = new Quaternionf().rotateZ((float) Math.PI);
         Quaternionf camera = new Quaternionf().rotateX(pitch * ((float) Math.PI / 180f));
         modelPose.mul(camera);
+
         Vector3f translate = new Vector3f(0.0F, entity.getBbHeight() / 2.0F, 0.0F);
 
         painter.entity(entity, partialTick, crouching, scale, translate, modelPose, camera,

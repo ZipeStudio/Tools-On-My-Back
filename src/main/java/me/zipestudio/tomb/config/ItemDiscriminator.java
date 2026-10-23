@@ -5,7 +5,6 @@ import net.minecraft.world.item.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 //? if >=1.20.5 {
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -19,7 +18,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.TypedDataComponent;
 import net.minecraft.resources.RegistryOps;
 
-import java.util.Optional;
 //?} else {
 /*import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -43,12 +41,6 @@ public final class ItemDiscriminator {
 
     private static final Map<String, DataComponentPatch> CACHE = new HashMap<>();
 
-    private static final Set<DataComponentType<?>> VOLATILE_WHILE_HELD = Set.of(
-            DataComponents.DAMAGE,
-            DataComponents.CHARGED_PROJECTILES,
-            DataComponents.BUNDLE_CONTENTS
-    );
-
     public static boolean matches(ItemStack stack, ToolEntry entry) {
         DataComponentPatch discriminator = stored(entry);
         if (discriminator == null || discriminator.isEmpty()) return true;
@@ -58,10 +50,12 @@ public final class ItemDiscriminator {
             if (!selected(entry, component.type())) continue;
             if (!Objects.equals(component.value(), stack.get(component.type()))) return false;
         }
+
         for (DataComponentType<?> type : captured.removed()) {
             if (!selected(entry, type)) continue;
             if (stack.get(type) != null) return false;
         }
+
         return true;
     }
 
@@ -78,11 +72,13 @@ public final class ItemDiscriminator {
     public static String selectedJson(ToolEntry entry) {
         String stored = entry.getComponents();
         if (stored == null || stored.isEmpty()) return "";
+
         RegistryAccess registryAccess = registryAccess();
         if (registryAccess == null) return stored;
 
         DataComponentPatch patch = selectedPatch(entry);
         if (patch.isEmpty()) return "";
+
         try {
             RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, registryAccess);
             return DataComponentPatch.CODEC.encodeStart(ops, patch).result().map(JsonElement::toString).orElse(stored);
@@ -101,6 +97,7 @@ public final class ItemDiscriminator {
         //? if >=1.21.4 {
         copy(builder, stack, DataComponents.ITEM_MODEL);
         //?}
+
         DataComponentPatch patch = builder.build();
         if (patch.isEmpty()) return "";
 
@@ -121,10 +118,13 @@ public final class ItemDiscriminator {
         return stack.get(DataComponents.CUSTOM_MODEL_DATA) != null;
     }
 
-    public static boolean sameItemIgnoringWear(ItemStack a, ItemStack b) {
-        DataComponentPatch pa = a.getComponentsPatch();
-        DataComponentPatch pb = b.getComponentsPatch();
-        return pa.equals(pb) || stable(pa).equals(stable(pb));
+    public static boolean sameIdentity(ItemStack a, ItemStack b) {
+        //? if >=1.21.4 {
+        if (!Objects.equals(a.get(DataComponents.ITEM_MODEL), b.get(DataComponents.ITEM_MODEL))) return false;
+        //?}
+
+        return Objects.equals(a.get(DataComponents.CUSTOM_NAME), b.get(DataComponents.CUSTOM_NAME))
+                && Objects.equals(a.get(DataComponents.CUSTOM_MODEL_DATA), b.get(DataComponents.CUSTOM_MODEL_DATA));
     }
 
     private static boolean selected(ToolEntry entry, DataComponentType<?> type) {
@@ -133,6 +133,7 @@ public final class ItemDiscriminator {
         //? if >=1.21.4 {
         if (type == DataComponents.ITEM_MODEL) return entry.isMatchItemModel();
         //?}
+
         return false;
     }
 
@@ -156,6 +157,7 @@ public final class ItemDiscriminator {
             if (!selected(entry, component.type())) continue;
             builder.set((DataComponentType) component.type(), component.value());
         }
+
         return builder.build();
     }
 
@@ -174,20 +176,6 @@ public final class ItemDiscriminator {
         }
     }
 
-    private static Map<DataComponentType<?>, Optional<?>> stable(DataComponentPatch patch) {
-        Map<DataComponentType<?>, Optional<?>> out = new HashMap<>();
-        DataComponentPatch.SplitResult split = patch.split();
-        for (TypedDataComponent<?> component : split.added()) {
-            if (!VOLATILE_WHILE_HELD.contains(component.type())) {
-                out.put(component.type(), Optional.of(component.value()));
-            }
-        }
-        for (DataComponentType<?> type : split.removed()) {
-            if (!VOLATILE_WHILE_HELD.contains(type)) out.put(type, Optional.empty());
-        }
-        return out;
-    }
-
     private static RegistryAccess registryAccess() {
         ClientLevel level = Minecraft.getInstance().level;
         return level == null ? null : level.registryAccess();
@@ -198,12 +186,6 @@ public final class ItemDiscriminator {
     /*private static final String CUSTOM_MODEL_DATA = "CustomModelData";
 
     private static final Map<String, CompoundTag> CACHE = new HashMap<>();
-
-    private static final Set<String> VOLATILE_WHILE_HELD = Set.of(
-            ItemStack.TAG_DAMAGE,
-            "ChargedProjectiles",
-            "Items"
-    );
 
     public static boolean matches(ItemStack stack, ToolEntry entry) {
         CompoundTag discriminator = stored(entry);
@@ -228,15 +210,19 @@ public final class ItemDiscriminator {
     }
 
     public static String capture(ItemStack stack) {
+
         CompoundTag out = new CompoundTag();
+
         String name = name(stack.getTag());
         if (name != null) {
             CompoundTag display = new CompoundTag();
             display.putString(ItemStack.TAG_DISPLAY_NAME, name);
             out.put(ItemStack.TAG_DISPLAY, display);
         }
+
         Integer modelData = modelData(stack.getTag());
         if (modelData != null) out.putInt(CUSTOM_MODEL_DATA, modelData);
+
         return out.isEmpty() ? "" : out.toString();
     }
 
@@ -249,11 +235,13 @@ public final class ItemDiscriminator {
         return modelData(stack.getTag()) != null;
     }
 
-    public static boolean sameItemIgnoringWear(ItemStack a, ItemStack b) {
-        return Objects.equals(stable(a.getTag()), stable(b.getTag()));
+    public static boolean sameIdentity(ItemStack a, ItemStack b) {
+        return Objects.equals(name(a.getTag()), name(b.getTag()))
+                && Objects.equals(modelData(a.getTag()), modelData(b.getTag()));
     }
 
     private static CompoundTag selectedTag(ToolEntry entry) {
+
         CompoundTag stored = stored(entry);
         CompoundTag out = new CompoundTag();
         if (stored == null || stored.isEmpty()) return out;
@@ -266,16 +254,19 @@ public final class ItemDiscriminator {
                 out.put(ItemStack.TAG_DISPLAY, display);
             }
         }
+
         if (entry.isMatchModelData()) {
             Integer modelData = modelData(stored);
             if (modelData != null) out.putInt(CUSTOM_MODEL_DATA, modelData);
         }
+
         return out;
     }
 
     private static CompoundTag stored(ToolEntry entry) {
         String snbt = entry.getComponents();
         if (snbt == null || snbt.isEmpty()) return null;
+
         return CACHE.computeIfAbsent(snbt, ItemDiscriminator::decode);
     }
 
@@ -289,6 +280,7 @@ public final class ItemDiscriminator {
 
     private static String name(CompoundTag tag) {
         if (tag == null) return null;
+
         CompoundTag display = tag.getCompound(ItemStack.TAG_DISPLAY);
         return display.contains(ItemStack.TAG_DISPLAY_NAME, Tag.TAG_STRING)
                 ? display.getString(ItemStack.TAG_DISPLAY_NAME)
@@ -297,14 +289,8 @@ public final class ItemDiscriminator {
 
     private static Integer modelData(CompoundTag tag) {
         if (tag == null) return null;
-        return tag.contains(CUSTOM_MODEL_DATA, Tag.TAG_INT) ? tag.getInt(CUSTOM_MODEL_DATA) : null;
-    }
 
-    private static CompoundTag stable(CompoundTag tag) {
-        if (tag == null) return new CompoundTag();
-        CompoundTag copy = tag.copy();
-        for (String key : VOLATILE_WHILE_HELD) copy.remove(key);
-        return copy;
+        return tag.contains(CUSTOM_MODEL_DATA, Tag.TAG_INT) ? tag.getInt(CUSTOM_MODEL_DATA) : null;
     }
 
     *///?}

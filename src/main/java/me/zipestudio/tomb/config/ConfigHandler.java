@@ -14,6 +14,7 @@ import net.minecraft.world.item.*;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -69,8 +70,25 @@ public class ConfigHandler {
     }
 
     public static final String SCOPE_SIMILAR = "similar";
+    public static final String SCOPE_ITEMS = "@";
+
+    public static boolean isItemList(String scope) {
+        return scope != null && scope.startsWith(SCOPE_ITEMS);
+    }
+
+    public static List<String> itemList(String scope) {
+        if (!isItemList(scope) || scope.length() == SCOPE_ITEMS.length()) return List.of();
+        return List.of(scope.substring(SCOPE_ITEMS.length()).split(","));
+    }
+
+    public static String itemListScope(Collection<String> ids) {
+        return ids.isEmpty() ? "" : SCOPE_ITEMS + String.join(",", ids);
+    }
 
     public static List<String> scopeOptions(ToolEntry entry) {
+
+        String current = entry.getScope();
+
         List<String> options = new ArrayList<>();
         options.add("");
         options.add(SCOPE_SIMILAR);
@@ -87,8 +105,8 @@ public class ConfigHandler {
                     .forEach(options::add);
         }
 
-        String current = entry.getScope();
-        if (!current.isEmpty() && !options.contains(current)) options.add(current);
+        if (!current.isEmpty() && !isItemList(current) && !options.contains(current)) options.add(current);
+
         return options;
     }
 
@@ -104,6 +122,7 @@ public class ConfigHandler {
                     }
                 }
             }
+
             return tagIdAccessor == null ? "" : String.valueOf(tagIdAccessor.invoke(tag));
         } catch (Throwable unreadable) {
             return "";
@@ -111,21 +130,32 @@ public class ConfigHandler {
     }
 
     public static boolean inScope(ItemStack stack, Identifier anchorId, String scope) {
+
+        if (isItemList(scope)) {
+            Identifier stackId = getIdentifierFromItem(stack.getItem());
+            return stackId != null && itemList(scope).contains(stackId.toString());
+        }
+
         if (scope.startsWith("#")) {
             Identifier tagId = Identifier.tryParse(scope.substring(1));
             return tagId != null && stack.is(TagKey.create(Registries.ITEM, tagId));
         }
+
         if (scope.endsWith(":*")) {
             Identifier stackId = getIdentifierFromItem(stack.getItem());
             return stackId != null && stackId.getNamespace().equals(scope.substring(0, scope.length() - 2));
         }
+
         if (scope.equals(SCOPE_SIMILAR)) {
             Item anchor = itemOf(anchorId);
             if (anchor == null) return false;
+
             String category = detectCategory(anchor.getDefaultInstance());
             if (!category.isEmpty()) return matchesType(stack, category);
+
             return sharesModdedClass(anchor, stack.getItem());
         }
+
         return anchorId.equals(getIdentifierFromItem(stack.getItem()));
     }
 
@@ -133,6 +163,14 @@ public class ConfigHandler {
         Class<?> type = anchor.getClass();
         if (type.getName().startsWith("net.minecraft.")) return false;
         return type.equals(other.getClass());
+    }
+
+    public static ItemStack stackOf(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        if (parsed == null) return ItemStack.EMPTY;
+
+        Item item = itemOf(parsed);
+        return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 
     private static Item itemOf(Identifier id) {
@@ -161,17 +199,23 @@ public class ConfigHandler {
             "tridents", "shields", "bows", "crossbows", "fishing_rods", "maces", "bundles");
 
     public static Optional<ToolEntry> getToolEntry(ItemStack stack) {
+
         ToolEntry previewEntry = me.zipestudio.tomb.client.TOMBClient.PREVIEW_ENTRY;
         if (previewEntry != null && stack == me.zipestudio.tomb.client.TOMBClient.PREVIEW_STACK) {
             return Optional.of(previewEntry);
         }
 
         List<ToolEntry> tools = leafyConfig.getTools();
-        for (ToolEntry e : tools) if (e.getScope().isEmpty() && discriminates(e) && e.matches(stack)) return Optional.of(e);
-        for (ToolEntry e : tools) if (e.getScope().isEmpty() && !discriminates(e) && e.matches(stack)) return Optional.of(e);
-        for (ToolEntry e : tools) if (!e.getScope().isEmpty() && discriminates(e) && e.matches(stack)) return Optional.of(e);
-        for (ToolEntry e : tools) if (!e.getScope().isEmpty() && !discriminates(e) && e.matches(stack)) return Optional.of(e);
+        for (ToolEntry e : tools) if (exact(e) && discriminates(e) && e.matches(stack)) return Optional.of(e);
+        for (ToolEntry e : tools) if (exact(e) && !discriminates(e) && e.matches(stack)) return Optional.of(e);
+        for (ToolEntry e : tools) if (!exact(e) && discriminates(e) && e.matches(stack)) return Optional.of(e);
+        for (ToolEntry e : tools) if (!exact(e) && !discriminates(e) && e.matches(stack)) return Optional.of(e);
+
         return Optional.empty();
+    }
+
+    private static boolean exact(ToolEntry entry) {
+        return entry.getScope().isEmpty() || isItemList(entry.getScope());
     }
 
     public static String detectCategory(ItemStack stack) {
@@ -238,11 +282,13 @@ public class ConfigHandler {
     public static ItemStack buildStack(ToolEntry entry) {
         Identifier id = Identifier.tryParse(entry.getItemId());
         if (id == null) return ItemStack.EMPTY;
+
         //? if >=1.21.2 {
         Item item = BuiltInRegistries.ITEM.getValue(id);
         //?} else {
         /*Item item = BuiltInRegistries.ITEM.get(id);
         *///?}
+
         ItemStack stack = new ItemStack(item);
         ItemDiscriminator.applyTo(stack, entry);
         return stack;
@@ -350,9 +396,8 @@ public class ConfigHandler {
 
     public static boolean areStacksEqual(final ItemStack a, final ItemStack b) {
         if (a.isEmpty() || b.isEmpty() || a.getItem() != b.getItem()) return false;
-        return ItemDiscriminator.sameItemIgnoringWear(a, b);
+        return ItemDiscriminator.sameIdentity(a, b);
     }
-
 
     public static boolean isModEnabled() {
         return leafyConfig.isEnableMod();

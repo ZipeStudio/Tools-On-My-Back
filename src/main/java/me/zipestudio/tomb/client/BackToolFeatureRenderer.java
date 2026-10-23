@@ -323,6 +323,7 @@ public class BackToolFeatureRenderer
             rotateDegrees(matrices, Axis.ZP, (mainArm == HumanoidArm.LEFT) ? 1.6F : -1.6F);
         }
         //?}
+
         //? if >=26.3 {
         if (!stack.isEmpty()) {
             ItemDisplayContext displayContext = ConfigHandler.getDisplayContext(stack);
@@ -362,6 +363,7 @@ public class BackToolFeatureRenderer
                 light
         );
         *///?}
+
         matrices.popPose();
     }
 
@@ -369,6 +371,7 @@ public class BackToolFeatureRenderer
         Minecraft minecraft = Minecraft.getInstance();
         if (holder != minecraft.getCameraEntity()) return false;
         if (!minecraft.options.getCameraType().isFirstPerson()) return false;
+
         if (PlayerAnimationUtils.animating(holder)) return true;
         return !ConfigHandler.shouldRenderInFirstPerson();
     }

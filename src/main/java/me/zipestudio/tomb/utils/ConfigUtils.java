@@ -42,12 +42,14 @@ public class ConfigUtils {
 			logger.error("Invoked create config method, but config already exists!");
 			return config;
 		}
+
 		try (FileWriter writer = new FileWriter(location, StandardCharsets.UTF_8)) {
 			String json = GSON.toJson(codec.encode(config, JsonOps.INSTANCE, JsonOps.INSTANCE.empty())/*? if >=1.20.5 {*/.getOrThrow());/*?} else*///.getOrThrow(false, logger::error));
 			writer.write(json);
 		} catch (Exception e) {
 			logger.error("Failed to create config", e);
 		}
+
 		return config;
 	}
 
@@ -55,12 +57,14 @@ public class ConfigUtils {
 		if (!location.exists()) {
 			return ConfigUtils.create(codec, location, logger);
 		}
+
 		try (FileReader reader = new FileReader(location, StandardCharsets.UTF_8)) {
 			return codec.decode(JsonOps.INSTANCE, /*? <=1.17.1 {*//*new JsonParser().parse(reader)*//*?} else {*/JsonParser.parseReader(reader)/*?}*/)/*? if >=1.20.5 {*/.getOrThrow()/*?} else {*//*.getOrThrow(false, logger::error)*//*?}*/.getFirst();
 		} catch (Exception e) {
 			logger.error("Failed to read config", e);
 			createBackup(location, logger);
 		}
+
 		return ConfigUtils.create(codec, location, logger);
 	}
 
@@ -71,6 +75,7 @@ public class ConfigUtils {
 	public static <A> void saveConfig(A config, Codec<A> codec, File location, Logger logger,
 									  java.util.List<String> keyOrder) {
 		logger.debug("Saving config...");
+
 		try (FileWriter writer = new FileWriter(location, StandardCharsets.UTF_8)) {
 			JsonElement encoded = codec.encode(config, JsonOps.INSTANCE, JsonOps.INSTANCE.empty())/*? if >=1.20.5 {*/.getOrThrow();/*?} else*///.getOrThrow(false, logger::error);
 			String json = GSON.toJson(reorder(encoded, keyOrder));
@@ -78,25 +83,30 @@ public class ConfigUtils {
 		} catch (Exception e) {
 			logger.error("Failed to save config:", e);
 		}
+
 		logger.debug("Config saved");
 	}
 
 	private static JsonElement reorder(JsonElement element, java.util.List<String> keyOrder) {
 		if (keyOrder.isEmpty()) return element;
+
 		if (element instanceof JsonArray array) {
 			JsonArray out = new JsonArray();
 			for (JsonElement item : array) out.add(reorder(item, keyOrder));
 			return out;
 		}
+
 		if (!(element instanceof JsonObject object)) return element;
 
 		JsonObject out = new JsonObject();
 		for (String key : keyOrder) {
 			if (object.has(key)) out.add(key, reorder(object.get(key), keyOrder));
 		}
+
 		for (java.util.Map.Entry<String, JsonElement> entry : object.entrySet()) {
 			if (!out.has(entry.getKey())) out.add(entry.getKey(), reorder(entry.getValue(), keyOrder));
 		}
+
 		return out;
 	}
 

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import me.zipestudio.tomb.TOMBServer;
 import me.zipestudio.tomb.client.TOMBClient;
 import me.zipestudio.tomb.client.screen.editor.ActionRow;
+import me.zipestudio.tomb.client.screen.editor.ColumnScroller;
 import me.zipestudio.tomb.client.screen.editor.ListDropdown;
 import me.zipestudio.tomb.client.screen.editor.EditorLayout;
 import me.zipestudio.tomb.client.screen.editor.EditorLayout.Column;
@@ -13,6 +14,8 @@ import me.zipestudio.tomb.client.screen.editor.EditorSession;
 import me.zipestudio.tomb.client.screen.editor.EditorWidgets;
 import me.zipestudio.tomb.client.screen.editor.EntryGridPanel;
 import me.zipestudio.tomb.client.screen.editor.EntryProperty;
+import me.zipestudio.tomb.client.screen.editor.FloatSlider;
+import me.zipestudio.tomb.client.screen.editor.ItemPickerPanel;
 import me.zipestudio.tomb.client.screen.editor.PreviewPanel;
 import me.zipestudio.tomb.client.screen.editor.ProfileSharePanel;
 import me.zipestudio.tomb.config.ConfigHandler;
@@ -28,6 +31,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
@@ -37,11 +41,13 @@ import java.util.Objects;
 public class ToolEditorScreen extends Screen implements EditorWidgets.Host, ProfileSharePanel.Host {
 
     private static final int FLIP_WIDTH = 90;
+    private static final int PICK_WIDTH = 30;
     private static final int COLOUR_TITLE = 0xFFFFFFFF;
     private static final List<String> DISPLAY_VALUES = java.util.Arrays.stream(ItemDisplayContext.values())
             .map(ItemDisplayContext::getSerializedName)
             .toList();
     private static final long EXIT_CONFIRM_MS = 3000L;
+    private static final int MIN_GRID_HEIGHT = 2 * EditorLayout.CELL_SIZE + 2;
 
     private final Screen parent;
     private final EditorSession session;
@@ -54,11 +60,17 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     private EditorPainter painter;
     private PreviewPanel preview;
     private ProfileSharePanel profiles;
+    private ItemPickerPanel picker;
 
     private Button displayButton;
     private Button scopeButton;
+    private Button helpButton;
     private boolean merged;
     private long exitArmedUntil;
+
+    private final ColumnScroller leftScroller = new ColumnScroller(layout, true);
+    private final ColumnScroller rightScroller = new ColumnScroller(layout, false);
+    private ColumnScroller collecting;
 
     public ToolEditorScreen(Screen parent) {
         super(TOMBServer.text("editor.title"));
@@ -83,40 +95,106 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         if (painter == null) painter = new EditorPainter(this.minecraft, this.font);
         if (preview == null) preview = new PreviewPanel(this.minecraft);
         if (profiles == null) profiles = new ProfileSharePanel(this, this.minecraft, this.font);
+        if (picker == null) picker = new ItemPickerPanel(this.minecraft);
+
         painter.clear();
         widgets.clear();
         profiles.clear();
         dropdown.close();
         scopeDropdown.close();
+
         displayButton = null;
+        helpButton = null;
+        leftScroller.reset();
+        rightScroller.reset();
+        collecting = null;
 
-        layout.measure(this.width, this.height, painter);
+        layout.measure(this.width, this.height);
         layout.titleRules(painter, this.font, this.title);
+        buildHelp();
 
+        if (picker.isOpen()) {
+            picker.build(layout, this.height, painter, this.font, widgets, this::addRenderableWidget, this::rebuildWidgets,
+                    this::finishPicking, this::cancelPicking);
+            return;
+        }
+
+        layout.columnFrames(painter);
         buildEntryColumn();
         buildPreview();
         buildPropertyColumn();
         buildBottomRow();
 
+        if (leftScroller.clamp() | rightScroller.clamp()) {
+            rebuildWidgets();
+            return;
+        }
+
         updatePreview();
     }
 
+    private void place(AbstractWidget widget) {
+        if (collecting == null) {
+            addRenderableWidget(widget);
+            return;
+        }
+
+        super.addWidget(widget);
+        collecting.add(widget);
+    }
+
+    private boolean hiddenPartClicked(double mouseX, double mouseY) {
+        if (inView(mouseY)) return false;
+
+        for (var child : children()) {
+            if (child.isMouseOver(mouseX, mouseY)) return leftScroller.owns(child) || rightScroller.owns(child);
+        }
+
+        return false;
+    }
+
+    private boolean inView(double mouseY) {
+        return leftScroller.inView(mouseY);
+    }
+
+    private void buildHelp() {
+
+        Slot slot = layout.helpButton();
+        this.helpButton = Button.builder(TOMBServer.text("editor.help"), ignored -> {
+                })
+                .bounds(slot.x(), slot.y(), slot.width(), slot.height()).build();
+        addRenderableWidget(EditorWidgets.tip(this.helpButton, TOMBServer.text("editor.help.tooltip"), 0));
+    }
+
     private void buildEntryColumn() {
+
+        collecting = leftScroller;
+        leftScroller.begin(painter);
+
         boolean picking = grid.pickerOpen();
-        Column column = layout.leftColumn(painter);
+        Column column = layout.leftColumn(painter, leftScroller.scroll());
         column.heading(TOMBServer.text(picking ? "editor.section.picker" : "editor.section.entries"), true);
 
         int blockHeight = picking
                 ? EditorLayout.ROW_HEIGHT
                 : 7 * EditorLayout.ROW_HEIGHT + 4 * EditorLayout.ROW_GAP + 2 * (2 * EditorLayout.GROUP_GAP + 1);
-        int buttonsTop = layout.frameBottom - EditorLayout.FRAME_PAD - blockHeight;
+        int buttonsTop = Math.max(layout.frameBottom - EditorLayout.FRAME_PAD - blockHeight,
+                column.cursorY() + MIN_GRID_HEIGHT + EditorLayout.GROUP_GAP);
+
         grid.layout(layout, column.cursorY(), buttonsTop, painter);
         column.moveTo(buttonsTop);
 
         if (picking) {
             widgets.button(column.full(), "editor.picker.cancel", this::closePicker);
-            return;
+        } else {
+            buildEntryButtons(column);
         }
+
+        leftScroller.end(column, painter);
+        collecting = null;
+    }
+
+    private void buildEntryButtons(Column column) {
 
         widgets.button(column.full(), "editor.add_item", this::openPicker);
         widgets.button(column.full(), "editor.add_empty", this::addEmpty);
@@ -124,11 +202,12 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         column.divider();
         Slot enabledSlot = column.full();
         if (session.selected() != null) widgets.flag(enabledSlot, EntryProperty.ENABLED);
+
         widgets.button(column.full(), "editor.reset_all", this::resetEntry);
         widgets.button(column.full(), "editor.delete", this::removeSelected);
 
         column.divider();
-        profiles.build(column, this::addRenderableWidget, widgets);
+        profiles.build(column, this::place, widgets);
     }
 
     private void buildPreview() {
@@ -137,26 +216,44 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     }
 
     private void buildPropertyColumn() {
+
         ToolEntry entry = session.selected();
         if (entry == null) return;
-        Column column = layout.rightColumn(painter);
+
+        collecting = rightScroller;
+        rightScroller.begin(painter);
+
+        Column column = layout.rightColumn(painter, rightScroller.scroll());
+        buildProperties(column, entry);
+
+        rightScroller.end(column, painter);
+        collecting = null;
+    }
+
+    private void buildProperties(Column column, ToolEntry entry) {
 
         column.heading(TOMBServer.text("editor.section.item"));
-        Slot idSlot = column.full();
+        Slot[] idRow = column.split(column.width() - EditorLayout.GAP - PICK_WIDTH);
+        Slot idSlot = idRow[0];
         EditBox idBox = new EditBox(this.font, idSlot.x(), idSlot.y(), idSlot.width(), idSlot.height(),
                 TOMBServer.text("editor.item_id"));
         idBox.setMaxLength(256);
         idBox.setValue(entry.getItemId());
+
         widgets.hint(idBox, this.font, "editor.item_id.hint");
         EditorWidgets.tip(idBox, TOMBServer.text("editor.item_id.tooltip"));
+
         idBox.setResponder(value -> {
             ToolEntry current = session.selected();
             if (current == null) return;
+
             current.setItemId(value);
             current.setComponents("");
             updatePreview();
         });
-        addRenderableWidget(idBox);
+        place(idBox);
+        buildPickButton(idRow[1], entry);
+
         buildScopeButton(column.full(), entry);
 
         column.heading(TOMBServer.text("editor.section.match"));
@@ -171,9 +268,11 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         Slot displaySlot = column.full();
         this.displayButton = Button.builder(displayLabel(entry), ignored -> dropdown.toggle())
                 .bounds(displaySlot.x(), displaySlot.y(), displaySlot.width(), displaySlot.height()).build();
+
         dropdown.layout(this.displayButton, this.height, DISPLAY_VALUES,
-                ConfigHandler.parseDisplayContext(entry.getDisplayContext()).getSerializedName(),
+                ConfigHandler.parseDisplayContext(entry.getDisplayContext()).getSerializedName(), true,
                 Component::literal, this::pickDisplay);
+
         widgets.register(this.displayButton, TOMBServer.text("editor.display.tooltip"),
                 (from, to) -> to.setDisplayContext(from.getDisplayContext()),
                 (from, to) -> Objects.equals(from.getDisplayContext(), to.getDisplayContext()), true);
@@ -195,14 +294,36 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         widgets.slider(position[2], EntryProperty.OFFSET_Z);
     }
 
-    private void buildScopeButton(Slot slot, ToolEntry entry) {
-        List<String> options = ConfigHandler.scopeOptions(entry);
-        String current = options.contains(entry.getScope()) ? entry.getScope() : "";
-        this.scopeButton = Button.builder(scopeButtonLabel(current), ignored -> scopeDropdown.toggle())
+    private void buildPickButton(Slot slot, ToolEntry entry) {
+
+        int count = ConfigHandler.itemList(entry.getScope()).size();
+        Component label = Component.literal(count > 1 ? "≡ " + count : "≡");
+
+        Button button = Button.builder(label, ignored -> openItemPicker())
                 .bounds(slot.x(), slot.y(), slot.width(), slot.height()).build();
-        scopeDropdown.layout(this.scopeButton, this.height, options, current, ToolEditorScreen::scopeLabel,
-                this::pickScope);
-        widgets.register(this.scopeButton, TOMBServer.text("editor.apply_to_similar.tooltip"),
+
+        place(EditorWidgets.tip(button, TOMBServer.text("editor.items.open.tooltip")));
+    }
+
+    private void buildScopeButton(Slot slot, ToolEntry entry) {
+
+        String scope = entry.getScope();
+        boolean picked = ConfigHandler.isItemList(scope);
+
+        List<String> options = ConfigHandler.scopeOptions(entry);
+        String current = options.contains(scope) ? scope : "";
+
+        this.scopeButton = Button.builder(scopeButtonLabel(picked ? scope : current), ignored -> scopeDropdown.toggle())
+                .bounds(slot.x(), slot.y(), slot.width(), slot.height()).build();
+        this.scopeButton.active = !picked;
+
+        scopeDropdown.layout(this.scopeButton, this.height, options, current, true,
+                ToolEditorScreen::scopeLabel, this::pickScope);
+
+        MutableComponent tooltip = TOMBServer.text("editor.apply_to_similar.tooltip");
+        if (picked) tooltip.append(Component.literal("\n")).append(TOMBServer.text("editor.apply_to_similar.picked"));
+
+        widgets.register(this.scopeButton, tooltip,
                 (from, to) -> to.setScope(from.getScope()),
                 (from, to) -> Objects.equals(from.getScope(), to.getScope()), true);
     }
@@ -210,6 +331,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     private void pickDisplay(String value) {
         ToolEntry current = session.selected();
         if (current == null) return;
+
         current.setDisplayContext(value);
         displayButton.setMessage(displayLabel(current));
         updatePreview();
@@ -218,7 +340,43 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     private void pickScope(String value) {
         ToolEntry current = session.selected();
         if (current == null) return;
+
         current.setScope(value);
+        rebuildWidgets();
+    }
+
+    private void openItemPicker() {
+        ToolEntry current = session.selected();
+        if (current == null) return;
+
+        dropdown.close();
+        scopeDropdown.close();
+        picker.open(current);
+        rebuildWidgets();
+    }
+
+    private void finishPicking() {
+
+        ToolEntry current = session.selected();
+        if (current != null) applyPicked(current, picker.result());
+
+        picker.close();
+        rebuildWidgets();
+    }
+
+    private void applyPicked(ToolEntry entry, String result) {
+
+        List<String> picked = ConfigHandler.itemList(result);
+        if (!picked.isEmpty() && ConfigHandler.stackOf(entry.getItemId()).isEmpty()) {
+            session.assignItem(entry, picker.stackFor(picked.get(0)));
+        }
+
+        if (picked.size() > 1) entry.setScope(result);
+        else if (ConfigHandler.isItemList(entry.getScope())) entry.setScope("");
+    }
+
+    private void cancelPicking() {
+        picker.close();
         rebuildWidgets();
     }
 
@@ -235,6 +393,11 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     private static Component scopeLabel(String scope) {
         if (scope.isEmpty()) return TOMBServer.text("editor.scope.item");
         if (scope.equals(ConfigHandler.SCOPE_SIMILAR)) return TOMBServer.text("editor.scope.similar");
+
+        if (ConfigHandler.isItemList(scope)) {
+            return TOMBServer.text("editor.scope.items", ConfigHandler.itemList(scope).size());
+        }
+
         return Component.literal(scope);
     }
 
@@ -242,6 +405,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         widgets.button(new Slot(layout.leftFrameLeft, layout.bottomRowY,
                         layout.leftFrameRight - layout.leftFrameLeft, EditorLayout.ROW_HEIGHT),
                 "editor.settings", () -> TOMBClient.setScreen(new ModSettingsScreen(this, session::saveGlobals)));
+
         actionRow.build(layout, this::addRenderableWidget);
         refreshShare();
     }
@@ -268,7 +432,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
     @Override
     public void addWidget(AbstractWidget widget) {
-        addRenderableWidget(widget);
+        place(widget);
     }
 
     @Override
@@ -291,6 +455,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     public void applyProfileSettings(ToolEntry profile) {
         ToolEntry current = session.selected();
         if (current == null) return;
+
         EntryProperty.copyLook(profile, current);
         updatePreview();
         notice(TOMBServer.text("editor.paste.applied"));
@@ -336,6 +501,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
     private void updatePreview() {
         if (minecraft == null || minecraft.player == null) return;
+
         ToolEntry entry = session.selected();
         if (entry == null) {
             TOMBClient.PREVIEW_PLAYER = null;
@@ -343,6 +509,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
             TOMBClient.PREVIEW_ENTRY = null;
             return;
         }
+
         TOMBClient.PREVIEW_ENTRY = entry;
         TOMBClient.PREVIEW_PLAYER = preview.previewUuid();
         TOMBClient.PREVIEW_STACK = ConfigHandler.buildStack(entry);
@@ -364,11 +531,21 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     }
 
     private boolean handleClick(double mouseX, double mouseY, int button) {
+
         setFocused(null);
         profiles.dismissIfClickedAway(mouseX, mouseY);
+
         if (dropdown.mouseClicked(mouseX, mouseY, button)) return true;
         if (scopeDropdown.mouseClicked(mouseX, mouseY, button)) return true;
-        switch (grid.mousePressed(mouseX, mouseY, button)) {
+        if (helpButton != null && helpButton.isMouseOver(mouseX, mouseY)) return true;
+        if (picker.isOpen()) return picker.mouseClicked(mouseX, mouseY, button);
+
+        leftScroller.stopDrag();
+        rightScroller.stopDrag();
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && startScrollbarDrag(mouseX, mouseY)) return true;
+        if (hiddenPartClicked(mouseX, mouseY)) return true;
+
+        if (inView(mouseY)) switch (grid.mousePressed(mouseX, mouseY, button)) {
             case HANDLED -> {
                 return true;
             }
@@ -379,26 +556,62 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
             default -> {
             }
         }
+
         if (button == InputConstants.MOUSE_BUTTON_RIGHT && preview.overModel(mouseX, mouseY)) {
             preview.resetCamera();
             return true;
         }
+
         if (actionRow.handleClick(mouseX, mouseY, button)) return true;
-        if (button == InputConstants.MOUSE_BUTTON_RIGHT && widgets.restoreSaved(mouseX, mouseY)) {
+
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && inView(mouseY) && widgets.restoreSaved(mouseX, mouseY)) {
             rebuildWidgets();
             return true;
         }
+
         return false;
     }
 
     private boolean handleScroll(double mouseX, double mouseY, double scrollY) {
-        if (dropdown.over(mouseX, mouseY) || scopeDropdown.over(mouseX, mouseY)) return true;
-        if (grid.mouseScrolled(mouseX, mouseY, scrollY)) return true;
+        if (dropdown.open()) return dropdown.mouseScrolled(mouseX, mouseY, scrollY);
+        if (scopeDropdown.open()) return scopeDropdown.mouseScrolled(mouseX, mouseY, scrollY);
+        if (picker.isOpen()) return picker.mouseScrolled(mouseX, mouseY, scrollY);
+
+        if (inView(mouseY) && grid.mouseScrolled(mouseX, mouseY, scrollY)) return true;
         if (preview.mouseScrolled(mouseX, mouseY, scrollY)) return true;
-        return widgets.nudgeSlider(mouseX, mouseY, scrollY);
+        if (inView(mouseY) && widgets.nudgeSlider(mouseX, mouseY, scrollY)) return true;
+
+        ColumnScroller scroller = scrollerAt(mouseX, mouseY);
+        if (scroller == null) return false;
+
+        if (scroller.scrollBy(scrollY)) rebuildWidgets();
+        return true;
+    }
+
+    private ColumnScroller scrollerAt(double mouseX, double mouseY) {
+        if (leftScroller.over(mouseX, mouseY)) return leftScroller;
+        if (rightScroller.over(mouseX, mouseY)) return rightScroller;
+
+        return null;
+    }
+
+    private boolean startScrollbarDrag(double mouseX, double mouseY) {
+
+        ColumnScroller scroller = scrollerAt(mouseX, mouseY);
+        if (scroller == null || !scroller.startDrag(mouseX, mouseY)) return false;
+
+        if (scroller.drag(mouseY)) rebuildWidgets();
+        return true;
     }
 
     private boolean handleDrag(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (picker.isOpen()) return picker.mouseDragged(mouseX, mouseY, button);
+
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && (leftScroller.dragging() || rightScroller.dragging())) {
+            if (leftScroller.drag(mouseY) | rightScroller.drag(mouseY)) rebuildWidgets();
+            return true;
+        }
+
         if (grid.mouseDragged(mouseX, mouseY, button)) return true;
         return button == InputConstants.MOUSE_BUTTON_LEFT && preview.mouseDragged(mouseX, mouseY, dragX, dragY);
     }
@@ -444,26 +657,54 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     *///?}
 
     private boolean hoverBlocked(int mouseX, int mouseY) {
-        return dropdown.over(mouseX, mouseY) || scopeDropdown.over(mouseX, mouseY);
+        return dropdown.over(mouseX, mouseY) || scopeDropdown.over(mouseX, mouseY)
+                || (picker != null && picker.dropdownOver(mouseX, mouseY))
+                || (isDragging() && getFocused() instanceof FloatSlider);
     }
 
-    private void drawForeground(int mouseX, int mouseY, int hoverX, int hoverY, float partialTick) {
+    private void drawForeground(int mouseX, int mouseY, int hoverX, int hoverY) {
+
         painter.centeredText(this.title, layout.titleCenterX(), layout.titleY(), COLOUR_TITLE);
+        if (picker.isOpen()) {
+            drawPickerForeground(mouseX, mouseY, hoverX, hoverY);
+            return;
+        }
+
         preview.drawGlass(painter);
         painter.drawRules();
         painter.drawHeadings();
         widgets.drawHints(painter, this.font);
-        int hoveredCell = grid.render(painter, hoverX, hoverY);
-        preview.render(painter, partialTick);
+
+        painter.scissorOn(layout.leftFrameLeft, layout.viewTop(), layout.leftFrameRight, layout.viewBottom());
+        int hoveredCell = grid.render(painter, hoverX, inView(hoverY) ? hoverY : -1);
+        painter.scissorOff();
+
+        preview.render(painter);
         painter.drawFrames();
         if (preview.unavailable()) preview.drawNotice(painter);
+
+        leftScroller.drawBar(painter, mouseX, mouseY);
+        rightScroller.drawBar(painter, mouseX, mouseY);
+
         dropdown.render(painter, mouseX, mouseY);
         scopeDropdown.render(painter, mouseX, mouseY);
 
-        if (preview.hintDue(hoverX, hoverY)) {
-            painter.tooltip(TOMBServer.text("editor.hint.drag"), mouseX, mouseY);
-        } else if (hoveredCell >= 0) {
+        if (hoveredCell >= 0) {
             painter.tooltip(grid.tooltipFor(hoveredCell), mouseX, mouseY);
+        }
+    }
+
+    private void drawPickerForeground(int mouseX, int mouseY, int hoverX, int hoverY) {
+
+        painter.drawRules();
+        widgets.drawHints(painter, this.font);
+
+        int hoveredItem = picker.render(painter, hoverX, hoverY);
+        painter.drawFrames();
+        picker.renderDropdown(painter, mouseX, mouseY);
+
+        if (hoveredItem >= 0) {
+            painter.tooltip(picker.tooltipFor(hoveredItem), mouseX, mouseY);
         }
     }
 
@@ -478,7 +719,12 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         painter.drawBackdrops();
         super.extractRenderState(graphics, hoverX, hoverY, a);
         painter.target(graphics);
-        drawForeground(mouseX, mouseY, hoverX, hoverY, a);
+
+        int columnHoverY = inView(hoverY) ? hoverY : -1;
+        leftScroller.drawWidgets(painter, widget -> widget.extractRenderState(graphics, hoverX, columnHoverY, a));
+        rightScroller.drawWidgets(painter, widget -> widget.extractRenderState(graphics, hoverX, columnHoverY, a));
+
+        drawForeground(mouseX, mouseY, hoverX, hoverY);
     }
     //?} else {
     /*@Override
@@ -493,7 +739,12 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         ^///?}
         super.render(guiGraphics, hoverX, hoverY, partialTick);
         painter.target(guiGraphics);
-        drawForeground(mouseX, mouseY, hoverX, hoverY, partialTick);
+
+        int columnHoverY = inView(hoverY) ? hoverY : -1;
+        leftScroller.drawWidgets(painter, widget -> widget.render(guiGraphics, hoverX, columnHoverY, partialTick));
+        rightScroller.drawWidgets(painter, widget -> widget.render(guiGraphics, hoverX, columnHoverY, partialTick));
+
+        drawForeground(mouseX, mouseY, hoverX, hoverY);
     }
 
     //? if >=1.21 {
@@ -515,6 +766,11 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
     @Override
     public void onClose() {
+        if (picker != null && picker.isOpen()) {
+            cancelPicking();
+            return;
+        }
+
         if (session.dirty() && System.currentTimeMillis() >= exitArmedUntil) {
             exitArmedUntil = System.currentTimeMillis() + EXIT_CONFIRM_MS;
             notice(TOMBServer.text("editor.exit.unsaved"));

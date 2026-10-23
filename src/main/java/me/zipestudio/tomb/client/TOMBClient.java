@@ -46,6 +46,7 @@ public class TOMBClient {
 	public static void tell(Component message) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.player == null) return;
+
 		//? if >=26.1 {
 		minecraft.player.sendSystemMessage(message);
 		//?} else {
@@ -61,6 +62,7 @@ public class TOMBClient {
 		*///?} else {
 		/*var toasts = Minecraft.getInstance().getToasts();
 		*///?}
+
 		//? if >=26.2 {
 		SystemToast showing = toasts.getToast(SystemToast.class, TOMB_PERIODIC_NOTIFICATION);
 		if (showing != null) {
@@ -70,6 +72,7 @@ public class TOMBClient {
 			}
 			return;
 		}
+
 		lastToastBody = body;
 		SystemToast.add(toasts, TOMB_PERIODIC_NOTIFICATION, title, body);
 		//?} else if >=1.21 {
@@ -81,6 +84,7 @@ public class TOMBClient {
 			}
 			return;
 		}
+
 		lastToastBody = body;
 		SystemToast fresh = SystemToast.multiline(Minecraft.getInstance(), TOMB_PERIODIC_NOTIFICATION, title, body);
 		((RefreshableToast) fresh).tomb$prepare(0L);
@@ -94,6 +98,7 @@ public class TOMBClient {
 			}
 			return;
 		}
+
 		lastToastBody = body;
 		SystemToast fresh = SystemToast.multiline(Minecraft.getInstance(), TOMB_PERIODIC_NOTIFICATION, title, body);
 		((RefreshableToast) fresh).tomb$prepare(TOAST_DISPLAY_MS);

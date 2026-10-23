@@ -25,13 +25,16 @@ public final class PlayerAnimationUtils {
     public static boolean animating(Player holder) {
         if (!looked) look();
         if (animationOf == null || !animated.isInstance(holder)) return false;
+
         try {
             Object animation = animationOf.invoke(holder);
             if (animation == null) return false;
+
             if (animation.getClass() != stateOwner) {
                 stateOwner = animation.getClass();
                 isActive = stateOwner.getMethod("isActive");
             }
+
             return Boolean.TRUE.equals(isActive.invoke(animation));
         } catch (Throwable broken) {
             animationOf = null;
@@ -42,6 +45,7 @@ public final class PlayerAnimationUtils {
 
     private static void look() {
         looked = true;
+
         for (String[] library : LIBRARIES) {
             try {
                 animated = Class.forName(library[0]);

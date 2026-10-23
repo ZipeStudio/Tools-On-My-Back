@@ -4,6 +4,7 @@ import me.zipestudio.tomb.config.ConfigHandler;
 import me.zipestudio.tomb.config.ItemDiscriminator;
 import me.zipestudio.tomb.config.LeafyConfig;
 import me.zipestudio.tomb.config.ToolEntry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 
@@ -27,11 +28,14 @@ public final class EditorSession {
     private int index;
 
     public EditorSession() {
+
         this.config = LeafyConfig.getInstance();
         this.snapshot = deepCopy(config.getTools());
         config.setTools(new ArrayList<>(config.getTools()));
+
         pairWithSaved();
         snapshotGlobals();
+
         if (index >= entries().size()) index = entries().size() - 1;
     }
 
@@ -60,20 +64,25 @@ public final class EditorSession {
     }
 
     public boolean dirty() {
+
         if (config.isEnableMod() != savedEnableMod
                 || config.isRenderWithCape() != savedRenderWithCape
                 || config.isRenderWithElytra() != savedRenderWithElytra) return true;
+
         List<ToolEntry> live = entries();
         if (live.size() != snapshot.size()) return true;
+
         for (int i = 0; i < live.size(); i++) {
             if (!live.get(i).equals(snapshot.get(i))) return true;
         }
+
         return false;
     }
 
     public void save() {
         config.save();
         this.snapshot = deepCopy(entries());
+
         pairWithSaved();
         snapshotGlobals();
     }
@@ -82,13 +91,16 @@ public final class EditorSession {
         restoreGlobals();
         config.setTools(deepCopy(snapshot));
         pairWithSaved();
+
         if (index >= entries().size()) index = entries().size() - 1;
     }
 
     public void saveGlobals() {
+
         if (config.isEnableMod() == savedEnableMod
                 && config.isRenderWithCape() == savedRenderWithCape
                 && config.isRenderWithElytra() == savedRenderWithElytra) return;
+
         List<ToolEntry> live = entries();
         try {
             config.setTools(snapshot);
@@ -96,6 +108,7 @@ public final class EditorSession {
         } finally {
             config.setTools(live);
         }
+
         snapshotGlobals();
     }
 
@@ -111,7 +124,9 @@ public final class EditorSession {
     }
 
     private void pairWithSaved() {
+
         savedByEntry.clear();
+
         List<ToolEntry> live = entries();
         for (int i = 0; i < live.size() && i < snapshot.size(); i++) {
             savedByEntry.put(live.get(i), snapshot.get(i));
@@ -120,12 +135,14 @@ public final class EditorSession {
 
     public ToolEntry savedOrDefaults(ToolEntry entry) {
         if (entry == null) return null;
+
         ToolEntry saved = savedByEntry.get(entry);
         return saved != null ? saved : defaultsFor(entry);
     }
 
     public ToolEntry defaultsFor(ToolEntry entry) {
         if (entry == null) return null;
+
         ToolEntry defaults = new ToolEntry();
         defaults.setItemId(entry.getItemId());
         seedFromItemDefaults(defaults, ConfigHandler.buildStack(entry).getItem());
@@ -146,27 +163,58 @@ public final class EditorSession {
         }
 
         ToolEntry entry = new ToolEntry();
-        entry.setItemId(itemId);
-        entry.setComponents(ConfigHandler.encodeComponents(stack));
-        entry.setMatchModelData(ItemDiscriminator.hasModelData(stack));
-        seedFromItemDefaults(entry, stack.getItem());
+        assignItem(entry, stack);
+
         entries().add(entry);
         index = entries().size() - 1;
+    }
+
+    public static List<ItemStack> inventoryStacks(Minecraft minecraft) {
+
+        List<ItemStack> stacks = new ArrayList<>();
+        if (minecraft == null || minecraft.player == null) return stacks;
+
+        var inventory = minecraft.player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || contains(stacks, stack)) continue;
+
+            stacks.add(stack);
+        }
+
+        return stacks;
+    }
+
+    private static boolean contains(List<ItemStack> stacks, ItemStack stack) {
+        for (ItemStack already : stacks) {
+            if (ConfigHandler.areStacksEqual(already, stack)) return true;
+        }
+
+        return false;
+    }
+
+    public void assignItem(ToolEntry entry, ItemStack stack) {
+        entry.setItemId(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        entry.setComponents(ConfigHandler.encodeComponents(stack));
+        entry.setMatchModelData(ItemDiscriminator.hasModelData(stack));
+
+        seedFromItemDefaults(entry, stack.getItem());
     }
 
     public void addEmpty() {
         ToolEntry entry = new ToolEntry();
         entry.setItemId("");
+
         entries().add(entry);
         index = entries().size() - 1;
     }
 
     public void removeSelected() {
         List<ToolEntry> entries = entries();
-        if (index >= 0 && index < entries.size()) {
-            entries.remove(index);
-            if (index >= entries.size()) index = entries.size() - 1;
-        }
+        if (index < 0 || index >= entries.size()) return;
+
+        entries.remove(index);
+        if (index >= entries.size()) index = entries.size() - 1;
     }
 
     public void move(int from, int to) {
@@ -176,6 +224,7 @@ public final class EditorSession {
     }
 
     public boolean addImported(ToolEntry imported) {
+
         List<ToolEntry> entries = entries();
         for (int i = 0; i < entries.size(); i++) {
             ToolEntry existing = entries.get(i);
@@ -185,6 +234,7 @@ public final class EditorSession {
                 return true;
             }
         }
+
         entries.add(imported);
         index = entries.size() - 1;
         return false;
@@ -195,10 +245,12 @@ public final class EditorSession {
     }
 
     private static void seedFromItemDefaults(ToolEntry entry, net.minecraft.world.item.Item item) {
+
         entry.setScale(ConfigHandler.defaultScale(item));
         entry.setAngleZ(ConfigHandler.defaultAngleZ(item));
         entry.setFlip(ConfigHandler.defaultFlip(item));
         entry.setDisplayContext(ConfigHandler.defaultDisplayContext(item).getSerializedName());
+
         float[] offset = ConfigHandler.defaultOffset(item);
         entry.setOffsetX(offset[0]);
         entry.setOffsetY(offset[1]);
@@ -206,6 +258,7 @@ public final class EditorSession {
     }
 
     private static List<ToolEntry> deepCopy(List<ToolEntry> source) {
+
         List<ToolEntry> copy = new ArrayList<>();
         for (ToolEntry entry : source) {
             copy.add(new ToolEntry(entry.getItemId(), entry.getComponents(),
@@ -215,6 +268,7 @@ public final class EditorSession {
                     entry.getAngleX(), entry.getAngleY(), entry.getAngleZ(),
                     entry.getOffsetX(), entry.getOffsetY(), entry.getOffsetZ()));
         }
+
         return copy;
     }
 }

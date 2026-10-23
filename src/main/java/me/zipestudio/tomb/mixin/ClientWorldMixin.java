@@ -29,6 +29,7 @@ public abstract class ClientWorldMixin {
     @Inject(at = @At("HEAD"), method = "removeEntity")
     public void onRemoveEntity(int id, Entity.RemovalReason reason, CallbackInfo ci) {
         if (!(this.getEntity(id) instanceof Player player)) return;
+
         TOMBClient.HELD_TOOLS.remove(player.getUUID());
     }
 
@@ -50,6 +51,7 @@ public abstract class ClientWorldMixin {
             TOMBClient.HELD_TOOLS.remove(player.getUUID());
             return;
         }
+
         if (entity instanceof Projectile projectile) {
             tomb$noteProjectile(projectile);
         }
@@ -59,6 +61,7 @@ public abstract class ClientWorldMixin {
     private static void tomb$noteProjectile(Projectile projectile) {
 
         if (!(projectile.getOwner() instanceof Player owner)) return;
+
         ItemStack projectileItem = tomb$projectileItem(projectile);
         if (projectileItem.isEmpty()) return;
 
@@ -85,6 +88,7 @@ public abstract class ClientWorldMixin {
             return new ItemStack(net.minecraft.world.item.Items.TRIDENT);
         }
         *///?}
+
         return ItemStack.EMPTY;
     }
 

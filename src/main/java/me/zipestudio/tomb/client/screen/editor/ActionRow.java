@@ -32,6 +32,7 @@ public final class ActionRow {
     }
 
     public void build(EditorLayout layout, Consumer<AbstractWidget> sink) {
+
         int width = (layout.rightFrameRight - layout.rightFrameLeft - EditorLayout.GAP) / 2;
         this.saveButton = Button.builder(TOMBServer.text("editor.save"), ignored -> {
             if (session.dirty()) onSave.run();
@@ -49,6 +50,7 @@ public final class ActionRow {
             }
         }).bounds(layout.rightFrameRight - width, layout.bottomRowY, width, EditorLayout.ROW_HEIGHT).build();
         sink.accept(this.cancelButton);
+
         forceRefresh();
     }
 
@@ -64,26 +66,31 @@ public final class ActionRow {
 
     public boolean refresh() {
         if (saveButton == null || cancelButton == null) return false;
+
         boolean dirty = session.dirty();
         boolean armed = armed();
         if (dirty == lastDirty && armed == lastArmed) return false;
+
         lastDirty = dirty;
         lastArmed = armed;
+
         saveButton.setMessage(dirty
                 ? TOMBServer.text("editor.save").withStyle(ChatFormatting.GREEN)
                 : TOMBServer.text("editor.done"));
         EditorWidgets.tip(saveButton, TOMBServer.text(dirty ? "editor.save.tooltip" : "editor.done.tooltip"));
+
         cancelButton.active = dirty;
         cancelButton.setMessage(armed
                 ? TOMBServer.text("editor.cancel_changes.confirm").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
                 : TOMBServer.text("editor.cancel_changes").withStyle(ChatFormatting.RED));
         EditorWidgets.tip(cancelButton,
-                TOMBServer.text(armed ? "editor.cancel_changes.confirm.tooltip" : "editor.cancel_changes.tooltip")
-                        .append(Component.literal("\n")).append(TOMBServer.text("editor.cancel_changes.instant")));
+                TOMBServer.text(armed ? "editor.cancel_changes.confirm.tooltip" : "editor.cancel_changes.tooltip"));
+
         return true;
     }
 
     public boolean handleClick(double mouseX, double mouseY, int button) {
+
         if (cancelButton != null && cancelButton.isMouseOver(mouseX, mouseY)) {
             if (button == InputConstants.MOUSE_BUTTON_RIGHT && cancelButton.active) {
                 armedUntil = 0L;
@@ -92,10 +99,12 @@ public final class ActionRow {
             }
             return false;
         }
+
         if (armed()) {
             armedUntil = 0L;
             refresh();
         }
+
         return false;
     }
 }

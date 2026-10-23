@@ -50,6 +50,7 @@ public final class CodecUtils {
 				TOMBClient.LOGGER.warn("Failed to decode \"%s\" from JsonObject:".formatted(id), e);
 			}
 		}
+
 		return null;
 	}
 
@@ -61,6 +62,7 @@ public final class CodecUtils {
 				TOMBClient.LOGGER.warn("Failed to decode \"%s\" from JsonObject:".formatted(id), e);
 			}
 		}
+
 		return fallback;
 	}
 

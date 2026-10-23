@@ -28,6 +28,7 @@ public final class PreviewCompat {
 
     public static void seedCape(RemotePlayer dummy) {
         dummy.setOldPosAndRot();
+
         //? if >=1.21.9 {
         Vec3 position = dummy.position();
         dummy.avatarState().tick(position, Vec3.ZERO);
@@ -58,10 +59,13 @@ public final class PreviewCompat {
     }
 
     public static UUID defaultSkinUuid(boolean alex) {
+
         UUID cached = alex ? alexUuid : steveUuid;
         if (cached != null) return cached;
+
         String wanted = alex ? "slim/alex" : "wide/steve";
         UUID fallback = null;
+
         for (int candidateId = 0; candidateId < 512; candidateId++) {
             UUID candidate = new UUID(0L, candidateId);
             String path = skinPath(candidate);
@@ -70,8 +74,10 @@ public final class PreviewCompat {
                 else steveUuid = candidate;
                 return candidate;
             }
+
             if (fallback == null && isSlim(candidate) == alex) fallback = candidate;
         }
+
         return fallback != null ? fallback : new UUID(0L, alex ? 1L : 0L);
     }
 }

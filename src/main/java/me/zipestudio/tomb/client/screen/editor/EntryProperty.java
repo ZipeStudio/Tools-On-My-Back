@@ -105,12 +105,14 @@ public final class EntryProperty {
     public static void copyLook(ToolEntry from, ToolEntry to) {
         to.setDisplayContext(from.getDisplayContext());
         FLIP.copy(from, to);
+
         for (FloatProperty property : LOOK_NUMBERS) property.copy(from, to);
     }
 
     public static void copyAll(ToolEntry from, ToolEntry to) {
         for (FlagProperty flag : TARGET_FLAGS) flag.copy(from, to);
         to.setScope(from.getScope());
+
         copyLook(from, to);
     }
 }

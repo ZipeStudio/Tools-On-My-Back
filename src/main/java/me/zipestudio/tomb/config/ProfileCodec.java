@@ -4,7 +4,6 @@ public final class ProfileCodec {
 
     public static final String PREFIX = "[TOMB|";
     public static final char CLOSE = ']';
-    public static final int CHAT_LIMIT = 256;
 
     private static final String SEP = "|";
     private static final String DEFAULT_NAMESPACE = "minecraft:";
@@ -26,6 +25,7 @@ public final class ProfileCodec {
     }
 
     public static String encode(ToolEntry entry) {
+
         ToolEntry def = new ToolEntry();
         StringBuilder sb = new StringBuilder(PREFIX);
 
@@ -39,7 +39,9 @@ public final class ProfileCodec {
         flag(sb, "n", entry.isMatchName(), def.isMatchName());
         flag(sb, "m", entry.isMatchModelData(), def.isMatchModelData());
         flag(sb, "i", entry.isMatchItemModel(), def.isMatchItemModel());
+
         if (!entry.getScope().equals(def.getScope())) put(sb, "a", entry.getScope());
+
         flag(sb, "e", entry.isEnabled(), def.isEnabled());
         flag(sb, "f", entry.isFlip(), def.isFlip());
 
@@ -62,11 +64,13 @@ public final class ProfileCodec {
         String text = value.trim();
         if (text.equals("1") || text.equalsIgnoreCase("true")) return "similar";
         if (text.equals("0") || text.equalsIgnoreCase("false")) return "";
+
         return text;
     }
 
     public static ToolEntry decode(String text) {
         if (!looksLikeProfile(text)) return null;
+
         String[] parts = body(text).split("\\" + SEP);
         if (parts.length == 0 || parts[0].isEmpty()) return null;
 
@@ -81,8 +85,10 @@ public final class ProfileCodec {
         for (int i = 1; i < parts.length; i++) {
             int eq = parts[i].indexOf('=');
             if (eq <= 0) continue;
+
             String key = parts[i].substring(0, eq).trim();
             String value = parts[i].substring(eq + 1);
+
             switch (key) {
                 case "c" -> entry.setComponents(unescape(value));
                 case "n" -> entry.setMatchName(bool(value));
@@ -102,28 +108,34 @@ public final class ProfileCodec {
                 default -> { }
             }
         }
+
         return entry;
     }
 
     public static int findToken(String text, int from) {
         if (text == null) return -1;
+
         for (int at = text.indexOf(PREFIX, from); at >= 0; at = text.indexOf(PREFIX, at + 1)) {
             if (closeAt(text, at) >= 0) return at;
         }
+
         return -1;
     }
 
     private static int closeAt(String text, int start) {
+
         for (int i = start + PREFIX.length(); i < text.length(); i++) {
             char c = text.charAt(i);
             if (c == CLOSE) return i;
             if (Character.isWhitespace(c)) return -1;
         }
+
         return -1;
     }
 
     public static String firstToken(String text) {
         if (text == null) return "";
+
         int start = findToken(text, 0);
         return start < 0 ? "" : text.substring(start, tokenEnd(text, start));
     }
@@ -138,9 +150,11 @@ public final class ProfileCodec {
     private static final String CODES = "sbelrq";
 
     private static String escape(String value) {
+
         StringBuilder out = new StringBuilder(value.length());
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
+
             if (c == '%') {
                 out.append("%%");
             } else if (value.startsWith(NAMESPACE_TOKEN, i)) {
@@ -152,10 +166,12 @@ public final class ProfileCodec {
                 else out.append('%').append(CODES.charAt(at));
             }
         }
+
         return out.toString();
     }
 
     private static String unescape(String value) {
+
         StringBuilder out = new StringBuilder(value.length());
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
@@ -163,6 +179,7 @@ public final class ProfileCodec {
                 out.append(c);
                 continue;
             }
+
             char code = value.charAt(++i);
             if (code == '%') {
                 out.append('%');
@@ -174,6 +191,7 @@ public final class ProfileCodec {
                 else out.append(ESCAPED.charAt(at));
             }
         }
+
         return out.toString();
     }
 
@@ -190,13 +208,16 @@ public final class ProfileCodec {
     }
 
     private static String format(float value) {
+
         String s = String.format(java.util.Locale.ROOT, "%.2f", value);
         if (s.contains(".")) {
             s = s.replaceAll("0+$", "");
             if (s.endsWith(".")) s = s.substring(0, s.length() - 1);
         }
+
         if (s.startsWith("0.")) s = s.substring(1);
         else if (s.startsWith("-0.")) s = "-" + s.substring(2);
+
         return s.isEmpty() ? "0" : s;
     }
 
