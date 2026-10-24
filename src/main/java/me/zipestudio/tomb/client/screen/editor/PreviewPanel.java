@@ -3,6 +3,8 @@ package me.zipestudio.tomb.client.screen.editor;
 import com.mojang.authlib.GameProfile;
 import me.zipestudio.tomb.TOMBServer;
 import me.zipestudio.tomb.client.TOMBClient;
+import me.zipestudio.tomb.config.ConfigHandler;
+import me.zipestudio.tomb.config.ToolEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -28,8 +30,8 @@ public final class PreviewPanel {
     private static final float ZOOM_STEP = 0.1f;
     private static final float PITCH_LIMIT = 25f;
     private static final long MS_PER_TICK = 50L;
-    private static final int COLOUR_GLASS = 0x66000000;
-    private static final int COLOUR_NOTICE = 0xFFAAAAAA;
+    private static final int COLOR_GLASS = 0x66000000;
+    private static final int COLOR_NOTICE = 0xFFAAAAAA;
 
     public enum Subject {
         YOU("editor.subject.you"),
@@ -64,9 +66,15 @@ public final class PreviewPanel {
     private float pitch;
     private float zoom = 1f;
 
-    private CameraPose pose = CameraPose.STANDING;
-    private Subject subject = Subject.YOU;
-    private boolean showCape = true;
+    private static CameraPose pose = CameraPose.STANDING;
+    private static Subject subject = Subject.YOU;
+    private static boolean showCape = true;
+
+    private ToolEntry groupEntry;
+    private int groupIndex;
+    private int groupSize;
+    private int counterX;
+    private int counterY;
 
     private RemotePlayer dummy;
     private final long bornAt = System.currentTimeMillis();
@@ -86,11 +94,19 @@ public final class PreviewPanel {
         this.overlayControls.clear();
     }
 
-    public void buildControls(Consumer<AbstractWidget> sink, Runnable onChanged) {
+    public void buildControls(ToolEntry entry, Consumer<AbstractWidget> sink, Runnable onChanged) {
+
+        if (entry != groupEntry) {
+            groupEntry = entry;
+            groupIndex = 0;
+        }
+        groupSize = entry == null ? 0 : group(entry).size();
+
         if (!visible) return;
 
         int x = left + EditorLayout.OVERLAY_PAD;
         int y = bottom - EditorLayout.OVERLAY_PAD - (3 * EditorLayout.OVERLAY_HEIGHT + 4);
+        if (groupSize > 1) buildGroupArrows(x, y - EditorLayout.OVERLAY_HEIGHT - 2, sink, onChanged);
 
         EditorLayout.Slot poseSlot = slot(x, y);
         Button poseButton = Button.builder(TOMBServer.text("editor.pose"), ignored -> {
@@ -116,6 +132,37 @@ public final class PreviewPanel {
             dummy = null;
         });
         sink.accept(overlay(capeButton));
+    }
+
+    private void buildGroupArrows(int x, int y, Consumer<AbstractWidget> sink, Runnable onChanged) {
+
+        int size = EditorLayout.OVERLAY_HEIGHT;
+        this.counterX = x + EditorLayout.OVERLAY_WIDTH / 2;
+        this.counterY = y + (size - 8) / 2;
+
+        Button previous = Button.builder(Component.literal("◀"), ignored -> {
+            groupIndex = Math.floorMod(groupIndex - 1, groupSize);
+            onChanged.run();
+        }).bounds(x, y, size, size).build();
+
+        Button next = Button.builder(Component.literal("▶"), ignored -> {
+            groupIndex = Math.floorMod(groupIndex + 1, groupSize);
+            onChanged.run();
+        }).bounds(x + EditorLayout.OVERLAY_WIDTH - size, y, size, size).build();
+
+        sink.accept(overlay(EditorWidgets.tip(previous, TOMBServer.text("editor.group.previous.tooltip"))));
+        sink.accept(overlay(EditorWidgets.tip(next, TOMBServer.text("editor.group.next.tooltip"))));
+    }
+
+    public String shownItem(ToolEntry entry) {
+        List<String> group = group(entry);
+        if (group.size() < 2) return entry.getItemId();
+
+        return group.get(Math.floorMod(groupIndex, group.size()));
+    }
+
+    private static List<String> group(ToolEntry entry) {
+        return ConfigHandler.itemList(entry.getScope());
     }
 
     private static EditorLayout.Slot slot(int x, int y) {
@@ -221,14 +268,14 @@ public final class PreviewPanel {
     public void drawGlass(EditorPainter painter) {
         if (!visible) return;
 
-        painter.fill(left, top, right, bottom, COLOUR_GLASS);
+        painter.fill(left, top, right, bottom, COLOR_GLASS);
     }
 
     public void drawNotice(EditorPainter painter) {
         if (!visible) return;
 
         painter.centeredText(TOMBServer.text("editor.hint.no_world"), (left + right) / 2,
-                (top + bottom) / 2 - 4, COLOUR_NOTICE);
+                (top + bottom) / 2 - 4, COLOR_NOTICE);
     }
 
     public void render(EditorPainter painter) {
@@ -267,5 +314,10 @@ public final class PreviewPanel {
 
         painter.entity(entity, partialTick, crouching, scale, translate, modelPose, camera,
                 left, top, right, bottom);
+
+        if (groupSize > 1) {
+            Component counter = Component.literal(Math.floorMod(groupIndex, groupSize) + 1 + "/" + groupSize);
+            painter.centeredText(counter, counterX, counterY, COLOR_NOTICE);
+        }
     }
 }

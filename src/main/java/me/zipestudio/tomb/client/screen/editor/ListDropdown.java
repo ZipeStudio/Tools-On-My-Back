@@ -11,13 +11,13 @@ import java.util.function.Function;
 
 public final class ListDropdown {
 
-    private static final int COLOUR_BACKDROP = 0xF0100010;
-    private static final int COLOUR_BORDER = 0xFF808080;
-    private static final int COLOUR_HOVERED = 0x66FFFFFF;
-    private static final int COLOUR_CHOSEN = 0x33FFFFFF;
-    private static final int COLOUR_LABEL = 0xFFB0B0B0;
-    private static final int COLOUR_LABEL_CHOSEN = 0xFFFFFFFF;
-    private static final int COLOUR_THUMB = 0xFFA0A0A0;
+    private static final int COLOR_BACKDROP = 0xF0100010;
+    private static final int COLOR_BORDER = 0xFF808080;
+    private static final int COLOR_HOVERED = 0x66FFFFFF;
+    private static final int COLOR_CHOSEN = 0x33FFFFFF;
+    private static final int COLOR_LABEL = 0xFFB0B0B0;
+    private static final int COLOR_LABEL_CHOSEN = 0xFFFFFFFF;
+    private static final int COLOR_THUMB = 0xFFA0A0A0;
     private static final int MAX_ROWS = 15;
     private static final int THUMB_WIDTH = 2;
 
@@ -124,7 +124,7 @@ public final class ListDropdown {
         if (!open || values.isEmpty()) return;
 
         painter.raise();
-        painter.overlayFill(left, top, right, bottom, COLOUR_BACKDROP);
+        painter.overlayFill(left, top, right, bottom, COLOR_BACKDROP);
 
         boolean scrolls = values.size() > visibleRows;
         int textRight = scrolls ? right - THUMB_WIDTH - 3 : right - 2;
@@ -136,7 +136,7 @@ public final class ListDropdown {
 
         if (scrolls) drawThumb(painter);
 
-        painter.drawBorder(left, top, right, bottom, COLOUR_BORDER);
+        painter.drawBorder(left, top, right, bottom, COLOR_BORDER);
         painter.lower();
     }
 
@@ -146,11 +146,11 @@ public final class ListDropdown {
         boolean hovered = mouseX >= left && mouseX < right && mouseY >= rowY && mouseY < rowBottom;
         boolean picked = value.equals(chosen);
 
-        if (hovered) painter.overlayFill(left + 1, rowY, right - 1, rowBottom, COLOUR_HOVERED);
-        else if (picked) painter.overlayFill(left + 1, rowY, right - 1, rowBottom, COLOUR_CHOSEN);
+        if (hovered) painter.overlayFill(left + 1, rowY, right - 1, rowBottom, COLOR_HOVERED);
+        else if (picked) painter.overlayFill(left + 1, rowY, right - 1, rowBottom, COLOR_CHOSEN);
 
         painter.scrollingText(labels.apply(value), left + 5, rowY, textRight, rowBottom, rowY + 2,
-                picked ? COLOUR_LABEL_CHOSEN : COLOUR_LABEL);
+                picked ? COLOR_LABEL_CHOSEN : COLOR_LABEL);
     }
 
     private void drawThumb(EditorPainter painter) {
@@ -159,6 +159,6 @@ public final class ListDropdown {
         int thumbHeight = Math.max(6, trackHeight * visibleRows / values.size());
         int thumbY = top + 1 + (trackHeight - thumbHeight) * scroll / maxScroll();
 
-        painter.overlayFill(right - THUMB_WIDTH - 1, thumbY, right - 1, thumbY + thumbHeight, COLOUR_THUMB);
+        painter.overlayFill(right - THUMB_WIDTH - 1, thumbY, right - 1, thumbY + thumbHeight, COLOR_THUMB);
     }
 }

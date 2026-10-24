@@ -12,9 +12,9 @@ public final class ColumnScroller {
     private static final int STEP = EditorLayout.ROW_HEIGHT + EditorLayout.ROW_GAP;
     private static final int BAR_WIDTH = 2;
     private static final int MIN_THUMB = 10;
-    private static final int COLOUR_TRACK = 0x66000000;
-    private static final int COLOUR_THUMB = 0xFFA0A0A0;
-    private static final int COLOUR_THUMB_ACTIVE = 0xFFE0E0E0;
+    private static final int COLOR_TRACK = 0x66000000;
+    private static final int COLOR_THUMB = 0xFFA0A0A0;
+    private static final int COLOR_THUMB_ACTIVE = 0xFFE0E0E0;
 
     private final EditorLayout layout;
     private final boolean left;
@@ -133,8 +133,8 @@ public final class ColumnScroller {
         int x = frameRight() - BAR_WIDTH - 2;
         boolean active = dragging || overBar(mouseX, mouseY);
 
-        painter.fill(x, layout.viewTop(), x + BAR_WIDTH, layout.viewBottom(), COLOUR_TRACK);
-        painter.fill(x, thumb[0], x + BAR_WIDTH, thumb[0] + thumb[1], active ? COLOUR_THUMB_ACTIVE : COLOUR_THUMB);
+        painter.fill(x, layout.viewTop(), x + BAR_WIDTH, layout.viewBottom(), COLOR_TRACK);
+        painter.fill(x, thumb[0], x + BAR_WIDTH, thumb[0] + thumb[1], active ? COLOR_THUMB_ACTIVE : COLOR_THUMB);
     }
 
     private boolean scrollTo(int value) {

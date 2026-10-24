@@ -386,28 +386,22 @@ public class BackToolFeatureRenderer
 
     //? if >=1.21.9 {
     private boolean shouldSkipRendering(AvatarRenderState player) {
-        if (!ConfigHandler.isModEnabled()) return true;
-        if (ConfigHandler.shouldRenderWithElytra()) return false;
-        return player.chestEquipment.getItem() == Items.ELYTRA;
-    }
-    //?} else if >=1.21.4 {
+    //?} else if >=1.21.2 {
     /*private boolean shouldSkipRendering(PlayerRenderState player) {
-        if (!ConfigHandler.isModEnabled()) return true;
-        if (ConfigHandler.shouldRenderWithElytra()) return false;
-        return player.chestEquipment.getItem() == Items.ELYTRA;
-    }
-    *///?} else if >=1.21.2 {
-    /*private boolean shouldSkipRendering(PlayerRenderState player) {
-        if (!ConfigHandler.isModEnabled()) return true;
-        if (ConfigHandler.shouldRenderWithElytra()) return false;
-        return player.chestItem.getItem() == Items.ELYTRA;
-    }
     *///?} else {
     /*private boolean shouldSkipRendering(AbstractClientPlayer player) {
+    *///?}
+
         if (!ConfigHandler.isModEnabled()) return true;
         if (ConfigHandler.shouldRenderWithElytra()) return false;
-        return player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
+
+        //? if >=1.21.4 {
+        return player.chestEquipment.getItem() == Items.ELYTRA;
+        //?} else if >=1.21.2 {
+        /*return player.chestItem.getItem() == Items.ELYTRA;
+        *///?} else {
+        /*return player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
+        *///?}
     }
-    *///?}
 
 }

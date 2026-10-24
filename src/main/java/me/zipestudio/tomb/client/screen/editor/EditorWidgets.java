@@ -27,7 +27,7 @@ public final class EditorWidgets {
 
     public static final long HOVER_DELAY_MS = 500L;
     private static final String UNSUPPORTED_KEY = "editor.hint.unsupported";
-    private static final int COLOUR_HINT = 0xFF555555;
+    private static final int COLOR_HINT = 0xFF555555;
 
     public interface Host {
         ToolEntry selected();
@@ -76,7 +76,7 @@ public final class EditorWidgets {
             int top = box.getY() + (box.getHeight() - 8) / 2;
 
             painter.scrollingText(hint.text(), left, box.getY(), right,
-                    box.getY() + box.getHeight(), top, COLOUR_HINT);
+                    box.getY() + box.getHeight(), top, COLOR_HINT);
         }
     }
 

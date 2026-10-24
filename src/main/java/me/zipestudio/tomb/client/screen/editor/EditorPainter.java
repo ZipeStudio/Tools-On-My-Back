@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 //?} else {
 /*import net.minecraft.client.gui.GuiGraphics;
  *///?}
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -20,9 +21,9 @@ import java.util.List;
 
 public final class EditorPainter {
 
-    private static final int COLOUR_BORDER = 0xFF555555;
-    private static final int COLOUR_BACKDROP = 0x66000000;
-    private static final int COLOUR_HEADING = 0xFFB0B0B0;
+    private static final int COLOR_BORDER = 0xFF555555;
+    private static final int COLOR_BACKDROP = 0x66000000;
+    private static final int COLOR_HEADING = 0xFFB0B0B0;
     private static final float RAISED_Z = 300.0F;
 
     private final Minecraft minecraft;
@@ -85,7 +86,7 @@ public final class EditorPainter {
 
     public void drawBackdrops() {
         for (Panel panel : panels) {
-            if (panel.filled()) fill(panel.left(), panel.top(), panel.right(), panel.bottom(), COLOUR_BACKDROP);
+            if (panel.filled()) fill(panel.left(), panel.top(), panel.right(), panel.bottom(), COLOR_BACKDROP);
         }
     }
 
@@ -93,7 +94,7 @@ public final class EditorPainter {
         for (Rule rule : rules) {
             if (!Clip.shows(rule.clip(), rule.y(), 1)) continue;
 
-            fill(rule.x(), rule.y(), rule.x() + rule.width(), rule.y() + 1, COLOUR_BORDER);
+            fill(rule.x(), rule.y(), rule.x() + rule.width(), rule.y() + 1, COLOR_BORDER);
         }
     }
 
@@ -102,16 +103,16 @@ public final class EditorPainter {
             if (!Clip.shows(heading.clip(), heading.y(), font.lineHeight)) continue;
 
             if (heading.centered()) {
-                centeredText(heading.label(), heading.x() + heading.width() / 2, heading.y(), COLOUR_HEADING);
+                centeredText(heading.label(), heading.x() + heading.width() / 2, heading.y(), COLOR_HEADING);
             } else {
-                text(heading.label(), heading.x(), heading.y(), COLOUR_HEADING);
+                text(heading.label(), heading.x(), heading.y(), COLOR_HEADING);
             }
         }
     }
 
     public void drawFrames() {
         for (Panel panel : panels) {
-            if (panel.clip() == null) drawBorder(panel.left(), panel.top(), panel.right(), panel.bottom(), COLOUR_BORDER);
+            if (panel.clip() == null) drawBorder(panel.left(), panel.top(), panel.right(), panel.bottom(), COLOR_BORDER);
             else drawClippedBorder(panel, panel.clip());
         }
     }
@@ -122,96 +123,104 @@ public final class EditorPainter {
         int bottom = Math.min(panel.bottom(), clip.bottom());
         if (bottom <= top) return;
 
-        if (panel.top() >= clip.top()) overlayFill(panel.left(), top, panel.right(), top + 1, COLOUR_BORDER);
-        if (panel.bottom() <= clip.bottom()) overlayFill(panel.left(), bottom - 1, panel.right(), bottom, COLOUR_BORDER);
+        if (panel.top() >= clip.top()) overlayFill(panel.left(), top, panel.right(), top + 1, COLOR_BORDER);
+        if (panel.bottom() <= clip.bottom()) overlayFill(panel.left(), bottom - 1, panel.right(), bottom, COLOR_BORDER);
 
-        overlayFill(panel.left(), top, panel.left() + 1, bottom, COLOUR_BORDER);
-        overlayFill(panel.right() - 1, top, panel.right(), bottom, COLOUR_BORDER);
-    }
-
-    public void drawBorder(int left, int top, int right, int bottom, int colour) {
-        overlayFill(left, top, right, top + 1, colour);
-        overlayFill(left, bottom - 1, right, bottom, colour);
-        overlayFill(left, top, left + 1, bottom, colour);
-        overlayFill(right - 1, top, right, bottom, colour);
+        overlayFill(panel.left(), top, panel.left() + 1, bottom, COLOR_BORDER);
+        overlayFill(panel.right() - 1, top, panel.right(), bottom, COLOR_BORDER);
     }
 
-    public void fill(int left, int top, int right, int bottom, int colour) {
-        graphics.fill(left, top, right, bottom, colour);
+    public void drawBorder(int left, int top, int right, int bottom, int color) {
+        overlayFill(left, top, right, top + 1, color);
+        overlayFill(left, bottom - 1, right, bottom, color);
+        overlayFill(left, top, left + 1, bottom, color);
+        overlayFill(right - 1, top, right, bottom, color);
     }
 
-    //? if >=1.21.5 {
-    public void overlayFill(int left, int top, int right, int bottom, int colour) {
-        graphics.fill(left, top, right, bottom, colour);
+    public void fill(int left, int top, int right, int bottom, int color) {
+        graphics.fill(left, top, right, bottom, color);
     }
-    //?} else {
-    /*public void overlayFill(int left, int top, int right, int bottom, int colour) {
-        graphics.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), left, top, right, bottom, colour);
+
+    public void overlayFill(int left, int top, int right, int bottom, int color) {
+        //? if >=1.21.5 {
+        graphics.fill(left, top, right, bottom, color);
+        //?} else {
+        /*graphics.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), left, top, right, bottom, color);
+        *///?}
     }
-    *///?}
 
     //? if >=26.1 {
-    public void text(Component label, int x, int y, int colour) {
-        graphics.text(font, label, x, y, colour);
+    public void text(Component label, int x, int y, int color) {
+        graphics.text(font, label, x, y, color);
     }
 
-    public void centeredText(Component label, int centerX, int y, int colour) {
-        graphics.centeredText(font, label, centerX, y, colour);
+    public void centeredText(Component label, int centerX, int y, int color) {
+        graphics.centeredText(font, label, centerX, y, color);
     }
 
-    public void centeredLine(FormattedCharSequence line, int centerX, int y, int colour) {
-        graphics.centeredText(font, line, centerX, y, colour);
+    public void centeredLine(FormattedCharSequence line, int centerX, int y, int color) {
+        graphics.centeredText(font, line, centerX, y, color);
     }
 
     public void item(ItemStack stack, int x, int y) {
         graphics.item(stack, x, y);
     }
-
-    public void tooltip(Component text, int mouseX, int mouseY) {
-        graphics.setTooltipForNextFrame(font, font.split(text, EditorLayout.TOOLTIP_WIDTH), mouseX, mouseY);
-    }
     //?} else {
-    /*public void text(Component label, int x, int y, int colour) {
-        graphics.drawString(font, label, x, y, colour);
+    /*public void text(Component label, int x, int y, int color) {
+        graphics.drawString(font, label, x, y, color);
     }
 
-    public void centeredText(Component label, int centerX, int y, int colour) {
-        graphics.drawCenteredString(font, label, centerX, y, colour);
+    public void centeredText(Component label, int centerX, int y, int color) {
+        graphics.drawCenteredString(font, label, centerX, y, color);
     }
 
-    public void centeredLine(FormattedCharSequence line, int centerX, int y, int colour) {
-        graphics.drawCenteredString(font, line, centerX, y, colour);
+    public void centeredLine(FormattedCharSequence line, int centerX, int y, int color) {
+        graphics.drawCenteredString(font, line, centerX, y, color);
     }
 
     public void item(ItemStack stack, int x, int y) {
         graphics.renderItem(stack, x, y);
     }
+    *///?}
 
     public void tooltip(Component text, int mouseX, int mouseY) {
         //? if >=1.21.6 {
         graphics.setTooltipForNextFrame(font, font.split(text, EditorLayout.TOOLTIP_WIDTH), mouseX, mouseY);
         //?} else {
-        /^graphics.renderTooltip(font, font.split(text, EditorLayout.TOOLTIP_WIDTH), mouseX, mouseY);
-        ^///?}
+        /*graphics.renderTooltip(font, font.split(text, EditorLayout.TOOLTIP_WIDTH), mouseX, mouseY);
+        *///?}
     }
-    *///?}
 
-    public void centeredWrapped(Component label, int left, int right, int y, int colour) {
+    public void itemTooltip(ItemStack stack, List<Component> extra, int mouseX, int mouseY) {
+        //? if >=1.21.6 {
+        graphics.setTooltipForNextFrame(font, itemLines(stack, extra), stack.getTooltipImage(), mouseX, mouseY);
+        //?} else {
+        /*graphics.renderTooltip(font, itemLines(stack, extra), stack.getTooltipImage(), mouseX, mouseY);
+        *///?}
+    }
+
+    private List<Component> itemLines(ItemStack stack, List<Component> extra) {
+        List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
+        lines.addAll(extra);
+        return lines;
+    }
+
+    public void centeredWrapped(Component label, int left, int right, int y, int color) {
         int centerX = (left + right) / 2;
         int line = y;
 
         for (FormattedCharSequence part : font.split(label, right - left)) {
-            centeredLine(part, centerX, line, colour);
+            centeredLine(part, centerX, line, color);
             line += 10;
         }
     }
 
     public void scrollingText(Component label, int left, int top, int right, int bottom,
-                              int textY, int colour) {
+                              int textY, int color) {
 
         int overflow = font.width(label) - (right - left);
         if (overflow <= 0) {
-            text(label, left, textY, colour);
+            text(label, left, textY, color);
             return;
         }
 
@@ -220,7 +229,7 @@ public final class EditorPainter {
         double eased = Math.sin((Math.PI / 2D) * Math.cos((Math.PI * 2D) * seconds / period)) / 2.0D + 0.5D;
 
         scissorOn(left, top, right, bottom);
-        text(label, left - (int) (eased * overflow), textY, colour);
+        text(label, left - (int) (eased * overflow), textY, color);
         scissorOff();
     }
 
@@ -232,22 +241,18 @@ public final class EditorPainter {
         graphics.disableScissor();
     }
 
-    //? if >=1.21.6 {
     public void raise() {
-    }
-
-    public void lower() {
-    }
-    //?} else {
-    /*public void raise() {
-        graphics.pose().pushPose();
+        //? if <1.21.6 {
+        /*graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, RAISED_Z);
+        *///?}
     }
 
     public void lower() {
-        graphics.pose().popPose();
+        //? if <1.21.6 {
+        /*graphics.pose().popPose();
+        *///?}
     }
-    *///?}
 
     //? if >=26.1 {
     public void entity(LivingEntity entity, float partialTick, boolean crouching, float scale,

@@ -7,7 +7,8 @@
 	"${mod_id}.editor.title": "${mod_name} — Editor",
 	"${mod_id}.editor.entry.empty": "— empty —",
 	"${mod_id}.editor.entry.more": "and %s more items",
-	"${mod_id}.editor.section.entries": "Entries",
+	"${mod_id}.editor.entries.search.hint": "Search entries",
+	"${mod_id}.editor.entries.no_match": "No entries found",
 	"${mod_id}.editor.section.picker": "Pick an item",
 	"${mod_id}.editor.section.item": "Item",
 	"${mod_id}.editor.section.match": "NBT filters",
@@ -42,6 +43,8 @@
 
 	"${mod_id}.editor.cape": "Cape",
 	"${mod_id}.editor.cape.tooltip": "Show the cape in the preview. Only does anything if that player has one.",
+	"${mod_id}.editor.group.previous.tooltip": "Show the previous item of this entry on the preview.",
+	"${mod_id}.editor.group.next.tooltip": "Show the next item of this entry on the preview.",
 	"${mod_id}.editor.settings": "Mod settings",
 	"${mod_id}.editor.settings.tooltip": "Settings about the mod rather than one item. Saved from this screen too.",
 	"${mod_id}.settings.title": "Mod settings",

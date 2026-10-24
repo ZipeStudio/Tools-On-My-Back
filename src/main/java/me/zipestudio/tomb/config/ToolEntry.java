@@ -71,6 +71,8 @@ public class ToolEntry {
         Identifier id = Identifier.tryParse(itemId);
         if (id == null) return false;
 
+        if (ConfigHandler.isItemList(scope)) return ConfigHandler.inItemList(stack, this);
+
         if (scope != null && !scope.isEmpty()) {
             return ConfigHandler.inScope(stack, id, scope) && ConfigHandler.componentsMatch(stack, this);
         }

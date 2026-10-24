@@ -42,17 +42,21 @@ public final class ItemDiscriminator {
     private static final Map<String, DataComponentPatch> CACHE = new HashMap<>();
 
     public static boolean matches(ItemStack stack, ToolEntry entry) {
-        DataComponentPatch discriminator = stored(entry);
+        return matches(stack, entry.getComponents(), entry);
+    }
+
+    public static boolean matches(ItemStack stack, String data, ToolEntry flags) {
+        DataComponentPatch discriminator = stored(data);
         if (discriminator == null || discriminator.isEmpty()) return true;
 
         DataComponentPatch.SplitResult captured = discriminator.split();
         for (TypedDataComponent<?> component : captured.added()) {
-            if (!selected(entry, component.type())) continue;
+            if (!selected(flags, component.type())) continue;
             if (!Objects.equals(component.value(), stack.get(component.type()))) return false;
         }
 
         for (DataComponentType<?> type : captured.removed()) {
-            if (!selected(entry, type)) continue;
+            if (!selected(flags, type)) continue;
             if (stack.get(type) != null) return false;
         }
 
@@ -110,8 +114,17 @@ public final class ItemDiscriminator {
     }
 
     public static void applyTo(ItemStack stack, ToolEntry entry) {
-        DataComponentPatch patch = selectedPatch(entry);
+        applyTo(stack, entry.getComponents(), entry);
+    }
+
+    public static void applyTo(ItemStack stack, String data, ToolEntry flags) {
+        DataComponentPatch patch = selectedPatch(data, flags);
         if (!patch.isEmpty()) stack.applyComponents(patch);
+    }
+
+    public static void applyData(ItemStack stack, String data) {
+        DataComponentPatch patch = stored(data);
+        if (patch != null && !patch.isEmpty()) stack.applyComponents(patch);
     }
 
     public static boolean hasModelData(ItemStack stack) {
@@ -137,8 +150,7 @@ public final class ItemDiscriminator {
         return false;
     }
 
-    private static DataComponentPatch stored(ToolEntry entry) {
-        String componentsJson = entry.getComponents();
+    private static DataComponentPatch stored(String componentsJson) {
         if (componentsJson == null || componentsJson.isEmpty()) return null;
 
         RegistryAccess registryAccess = registryAccess();
@@ -147,14 +159,18 @@ public final class ItemDiscriminator {
         return CACHE.computeIfAbsent(componentsJson, json -> decode(json, registryAccess));
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static DataComponentPatch selectedPatch(ToolEntry entry) {
-        DataComponentPatch stored = stored(entry);
+        return selectedPatch(entry.getComponents(), entry);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static DataComponentPatch selectedPatch(String data, ToolEntry flags) {
+        DataComponentPatch stored = stored(data);
         if (stored == null || stored.isEmpty()) return DataComponentPatch.EMPTY;
 
         DataComponentPatch.Builder builder = DataComponentPatch.builder();
         for (TypedDataComponent<?> component : stored.split().added()) {
-            if (!selected(entry, component.type())) continue;
+            if (!selected(flags, component.type())) continue;
             builder.set((DataComponentType) component.type(), component.value());
         }
 
@@ -188,11 +204,15 @@ public final class ItemDiscriminator {
     private static final Map<String, CompoundTag> CACHE = new HashMap<>();
 
     public static boolean matches(ItemStack stack, ToolEntry entry) {
-        CompoundTag discriminator = stored(entry);
+        return matches(stack, entry.getComponents(), entry);
+    }
+
+    public static boolean matches(ItemStack stack, String data, ToolEntry flags) {
+        CompoundTag discriminator = stored(data);
         if (discriminator == null || discriminator.isEmpty()) return true;
 
-        if (entry.isMatchName() && !Objects.equals(name(discriminator), name(stack.getTag()))) return false;
-        return !entry.isMatchModelData()
+        if (flags.isMatchName() && !Objects.equals(name(discriminator), name(stack.getTag()))) return false;
+        return !flags.isMatchModelData()
                 || Objects.equals(modelData(discriminator), modelData(stack.getTag()));
     }
 
@@ -227,8 +247,17 @@ public final class ItemDiscriminator {
     }
 
     public static void applyTo(ItemStack stack, ToolEntry entry) {
-        CompoundTag selected = selectedTag(entry);
+        applyTo(stack, entry.getComponents(), entry);
+    }
+
+    public static void applyTo(ItemStack stack, String data, ToolEntry flags) {
+        CompoundTag selected = selectedTag(data, flags);
         if (!selected.isEmpty()) stack.getOrCreateTag().merge(selected);
+    }
+
+    public static void applyData(ItemStack stack, String data) {
+        CompoundTag tag = stored(data);
+        if (tag != null && !tag.isEmpty()) stack.getOrCreateTag().merge(tag.copy());
     }
 
     public static boolean hasModelData(ItemStack stack) {
@@ -241,12 +270,16 @@ public final class ItemDiscriminator {
     }
 
     private static CompoundTag selectedTag(ToolEntry entry) {
+        return selectedTag(entry.getComponents(), entry);
+    }
 
-        CompoundTag stored = stored(entry);
+    private static CompoundTag selectedTag(String data, ToolEntry flags) {
+
+        CompoundTag stored = stored(data);
         CompoundTag out = new CompoundTag();
         if (stored == null || stored.isEmpty()) return out;
 
-        if (entry.isMatchName()) {
+        if (flags.isMatchName()) {
             String name = name(stored);
             if (name != null) {
                 CompoundTag display = new CompoundTag();
@@ -255,7 +288,7 @@ public final class ItemDiscriminator {
             }
         }
 
-        if (entry.isMatchModelData()) {
+        if (flags.isMatchModelData()) {
             Integer modelData = modelData(stored);
             if (modelData != null) out.putInt(CUSTOM_MODEL_DATA, modelData);
         }
@@ -263,8 +296,7 @@ public final class ItemDiscriminator {
         return out;
     }
 
-    private static CompoundTag stored(ToolEntry entry) {
-        String snbt = entry.getComponents();
+    private static CompoundTag stored(String snbt) {
         if (snbt == null || snbt.isEmpty()) return null;
 
         return CACHE.computeIfAbsent(snbt, ItemDiscriminator::decode);

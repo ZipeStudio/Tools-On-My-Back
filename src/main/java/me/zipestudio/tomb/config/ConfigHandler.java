@@ -12,8 +12,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -85,6 +87,50 @@ public class ConfigHandler {
         return ids.isEmpty() ? "" : SCOPE_ITEMS + String.join(",", ids);
     }
 
+    public static final String MEMBER_DATA = "~";
+    private static final Map<String, String> MEMBER_CACHE = new HashMap<>();
+
+    public static String member(String id, String data) {
+        byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
+        return id + MEMBER_DATA + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    public static String memberId(String member) {
+        int at = member.indexOf(MEMBER_DATA);
+        return at < 0 ? member : member.substring(0, at);
+    }
+
+    public static String memberData(String member) {
+        int at = member.indexOf(MEMBER_DATA);
+        if (at < 0) return "";
+
+        return MEMBER_CACHE.computeIfAbsent(member, key -> {
+            try {
+                return new String(Base64.getUrlDecoder().decode(key.substring(at + 1)), StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException e) {
+                return "";
+            }
+        });
+    }
+
+    public static boolean inItemList(ItemStack stack, ToolEntry entry) {
+
+        Identifier stackId = getIdentifierFromItem(stack.getItem());
+        if (stackId == null) return false;
+
+        String id = stackId.toString();
+        for (String member : itemList(entry.getScope())) {
+            if (!memberId(member).equals(id)) continue;
+
+            boolean anchor = member.equals(entry.getItemId());
+            if (anchor ? componentsMatch(stack, entry) : ItemDiscriminator.matches(stack, memberData(member), entry)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static List<String> scopeOptions(ToolEntry entry) {
 
         String current = entry.getScope();
@@ -131,11 +177,6 @@ public class ConfigHandler {
 
     public static boolean inScope(ItemStack stack, Identifier anchorId, String scope) {
 
-        if (isItemList(scope)) {
-            Identifier stackId = getIdentifierFromItem(stack.getItem());
-            return stackId != null && itemList(scope).contains(stackId.toString());
-        }
-
         if (scope.startsWith("#")) {
             Identifier tagId = Identifier.tryParse(scope.substring(1));
             return tagId != null && stack.is(TagKey.create(Registries.ITEM, tagId));
@@ -165,12 +206,16 @@ public class ConfigHandler {
         return type.equals(other.getClass());
     }
 
-    public static ItemStack stackOf(String id) {
-        Identifier parsed = Identifier.tryParse(id);
+    public static ItemStack stackOf(String member) {
+        Identifier parsed = Identifier.tryParse(memberId(member));
         if (parsed == null) return ItemStack.EMPTY;
 
         Item item = itemOf(parsed);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item);
+        if (item == null) return ItemStack.EMPTY;
+
+        ItemStack stack = new ItemStack(item);
+        if (!stack.isEmpty()) ItemDiscriminator.applyData(stack, memberData(member));
+        return stack;
     }
 
     private static Item itemOf(Identifier id) {
@@ -277,6 +322,14 @@ public class ConfigHandler {
 
     public static String encodeComponents(ItemStack stack) {
         return ItemDiscriminator.capture(stack);
+    }
+
+    public static ItemStack buildStack(ToolEntry entry, String member) {
+        if (member.equals(entry.getItemId())) return buildStack(entry);
+
+        ItemStack stack = stackOf(memberId(member));
+        if (!stack.isEmpty()) ItemDiscriminator.applyTo(stack, memberData(member), entry);
+        return stack;
     }
 
     public static ItemStack buildStack(ToolEntry entry) {

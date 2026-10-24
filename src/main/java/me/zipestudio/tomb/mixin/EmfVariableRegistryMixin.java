@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public class EmfVariableRegistryMixin {
 
     @Redirect(
-            method = "/^lambda\\$new\\$\\d+$/",
+            method = "*",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;isPaused()Z", remap = true),
             require = 0
     )

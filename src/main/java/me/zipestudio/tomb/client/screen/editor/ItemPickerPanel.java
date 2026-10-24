@@ -3,6 +3,7 @@ package me.zipestudio.tomb.client.screen.editor;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.zipestudio.tomb.TOMBServer;
 import me.zipestudio.tomb.config.ConfigHandler;
+import me.zipestudio.tomb.config.ItemDiscriminator;
 import me.zipestudio.tomb.config.ToolEntry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -43,14 +44,14 @@ public final class ItemPickerPanel {
         }
     }
 
-    private static final int COLOUR_HOVERED = 0x33FFFFFF;
-    private static final int COLOUR_CHOSEN = 0x5533CC33;
-    private static final int COLOUR_CHOSEN_BORDER = 0xFF55FF55;
-    private static final int COLOUR_TRACK = 0x66000000;
-    private static final int COLOUR_THUMB = 0xFFA0A0A0;
-    private static final int COLOUR_EMPTY = 0xFFB0B0B0;
-    private static final int COLOUR_COUNT = 0xFFE0E0E0;
-    private static final int COLOUR_PLACEHOLDER = 0xFF808080;
+    private static final int COLOR_HOVERED = 0x33FFFFFF;
+    private static final int COLOR_CHOSEN = 0x5533CC33;
+    private static final int COLOR_CHOSEN_BORDER = 0xFF55FF55;
+    private static final int COLOR_TRACK = 0x66000000;
+    private static final int COLOR_THUMB = 0xFFA0A0A0;
+    private static final int COLOR_EMPTY = 0xFFB0B0B0;
+    private static final int COLOR_COUNT = 0xFFE0E0E0;
+    private static final int COLOR_PLACEHOLDER = 0xFF808080;
     private static final int BUTTON_WIDTH = 70;
 
     private static List<String> allIds;
@@ -66,6 +67,7 @@ public final class ItemPickerPanel {
     private boolean open;
     private String modId = Identifier.DEFAULT_NAMESPACE;
     private String anchorId = "";
+    private ToolEntry anchorEntry;
     private Tab tab = Tab.SELECTED;
     private String query = "";
 
@@ -96,6 +98,7 @@ public final class ItemPickerPanel {
         Identifier anchor = Identifier.tryParse(entry.getItemId() == null ? "" : entry.getItemId());
         modId = anchor == null ? Identifier.DEFAULT_NAMESPACE : anchor.getNamespace();
         anchorId = anchor == null || icon(anchor.toString()).isEmpty() ? "" : anchor.toString();
+        anchorEntry = entry;
 
         chosen.clear();
         pickedStacks.clear();
@@ -110,6 +113,7 @@ public final class ItemPickerPanel {
 
     public void close() {
         open = false;
+        anchorEntry = null;
         chosen.clear();
         shown.clear();
         pickedStacks.clear();
@@ -119,8 +123,11 @@ public final class ItemPickerPanel {
         return ConfigHandler.itemListScope(chosen);
     }
 
-    public ItemStack stackFor(String id) {
-        return pickedStacks.getOrDefault(id, icon(id));
+    public ItemStack stackFor(String member) {
+        ItemStack picked = pickedStacks.get(member);
+        if (picked != null) return picked;
+
+        return member.equals(anchorId) && anchorEntry != null ? ConfigHandler.buildStack(anchorEntry) : icon(member);
     }
 
     public void build(EditorLayout layout, int screenHeight, EditorPainter painter, Font font, EditorWidgets widgets,
@@ -213,7 +220,7 @@ public final class ItemPickerPanel {
         this.columns = Math.max(1, cellsWidth / EditorLayout.CELL_SIZE);
         this.rows = Math.max(1, (maxBottom - top - 2) / EditorLayout.CELL_SIZE);
 
-        this.cellsLeft = left + 1 + (cellsWidth - columns * EditorLayout.CELL_SIZE) / 2;
+        this.cellsLeft = left + 1 + (right - left - 2 - columns * EditorLayout.CELL_SIZE) / 2;
         this.cellsTop = top + 1;
         this.bottom = top + rows * EditorLayout.CELL_SIZE + 2;
 
@@ -249,7 +256,7 @@ public final class ItemPickerPanel {
         String needle = query.trim().toLowerCase(Locale.ROOT);
 
         for (Cell cell : source()) {
-            if (needle.isEmpty() || cell.id().contains(needle) || nameOf(cell).contains(needle)) shown.add(cell);
+            if (needle.isEmpty() || cell.itemId().contains(needle) || nameOf(cell).contains(needle)) shown.add(cell);
         }
 
         scroll = Mth.clamp(scroll, 0, Math.max(0, rowCount() - rows));
@@ -284,10 +291,25 @@ public final class ItemPickerPanel {
         List<Cell> cells = new ArrayList<>();
         for (ItemStack stack : EditorSession.inventoryStacks(minecraft)) {
             Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-            if (id != null) cells.add(new Cell(id.toString(), stack.copyWithCount(1)));
+            if (id != null) cells.add(new Cell(memberOf(stack, id.toString()), stack.copyWithCount(1)));
         }
 
         return cells;
+    }
+
+    private ItemStack anchorStack() {
+        ItemStack stack = ConfigHandler.stackOf(anchorId);
+        if (!stack.isEmpty()) ItemDiscriminator.applyData(stack, anchorEntry.getComponents());
+        return stack;
+    }
+
+    private String memberOf(ItemStack stack, String id) {
+
+        boolean anchor = id.equals(anchorId);
+        if (anchor && ItemDiscriminator.sameIdentity(stack, anchorStack())) return id;
+
+        String data = ConfigHandler.encodeComponents(stack);
+        return data.isEmpty() && !anchor ? id : ConfigHandler.member(id, data);
     }
 
     private static List<String> allIds() {
@@ -305,11 +327,20 @@ public final class ItemPickerPanel {
         return allIds;
     }
 
-    private static List<String> mods() {
-        Set<String> namespaces = new TreeSet<>();
+    private List<String> mods() {
+
+        Set<String> registered = new TreeSet<>();
         for (String id : allIds()) {
-            namespaces.add(id.substring(0, id.indexOf(':')));
+            registered.add(id.substring(0, id.indexOf(':')));
         }
+
+        Set<String> namespaces = new LinkedHashSet<>();
+        for (String member : chosen) {
+            Identifier parsed = Identifier.tryParse(ConfigHandler.memberId(member));
+            if (parsed != null && registered.contains(parsed.getNamespace())) namespaces.add(parsed.getNamespace());
+        }
+
+        namespaces.addAll(registered);
         return new ArrayList<>(namespaces);
     }
 
@@ -388,7 +419,7 @@ public final class ItemPickerPanel {
 
     private boolean overScrollbar(double mouseX, double mouseY) {
         return rowCount() > rows
-                && mouseX >= right - EditorLayout.GRID_GUTTER && mouseX < right
+                && mouseX >= cellsLeft + columns * EditorLayout.CELL_SIZE && mouseX < right
                 && mouseY >= top && mouseY < bottom;
     }
 
@@ -423,16 +454,19 @@ public final class ItemPickerPanel {
         return (shown.size() + columns - 1) / columns;
     }
 
-    public Component tooltipFor(int cell) {
-        String id = shown.get(cell).id();
-        ItemStack stack = shown.get(cell).stack();
+    public void drawTooltip(EditorPainter painter, int cell, int mouseX, int mouseY) {
 
-        MutableComponent line = Component.literal(id).withStyle(ChatFormatting.GRAY);
-        if (id.equals(anchorId)) {
-            line.append(Component.literal("\n")).append(TOMBServer.text("editor.items.anchor").withStyle(ChatFormatting.GRAY));
+        Cell hovered = shown.get(cell);
+        if (hovered.stack().isEmpty()) {
+            painter.tooltip(Component.literal(hovered.itemId()).withStyle(ChatFormatting.GRAY), mouseX, mouseY);
+            return;
         }
 
-        return stack.isEmpty() ? line : stack.getHoverName().copy().append(Component.literal("\n")).append(line);
+        List<Component> extra = hovered.id().equals(anchorId)
+                ? List.of(TOMBServer.text("editor.items.anchor").withStyle(ChatFormatting.GRAY))
+                : List.of();
+
+        painter.itemTooltip(hovered.stack(), extra, mouseX, mouseY);
     }
 
     public void renderDropdown(EditorPainter painter, int mouseX, int mouseY) {
@@ -441,11 +475,11 @@ public final class ItemPickerPanel {
 
     public int render(EditorPainter painter, int mouseX, int mouseY) {
 
-        painter.centeredText(TOMBServer.text("editor.items.count", chosen.size()), countX, countY, COLOUR_COUNT);
+        painter.centeredText(TOMBServer.text("editor.items.count", chosen.size()), countX, countY, COLOR_COUNT);
         drawScrollbar(painter);
 
         if (shown.isEmpty()) {
-            painter.centeredWrapped(TOMBServer.text("editor.items.empty"), left + 2, right - 2, top + 6, COLOUR_EMPTY);
+            painter.centeredWrapped(TOMBServer.text("editor.items.empty"), left + 2, right - 2, top + 6, COLOR_EMPTY);
             return -1;
         }
 
@@ -474,11 +508,11 @@ public final class ItemPickerPanel {
 
         int trackX = right - 4;
         int trackHeight = bottom - top - 2;
-        painter.fill(trackX, top + 1, right - 1, bottom - 1, COLOUR_TRACK);
+        painter.fill(trackX, top + 1, right - 1, bottom - 1, COLOR_TRACK);
 
         int thumbHeight = Math.max(6, trackHeight * rows / total);
         int thumbY = top + 1 + (trackHeight - thumbHeight) * scroll / (total - rows);
-        painter.fill(trackX, thumbY, right - 1, thumbY + thumbHeight, COLOUR_THUMB);
+        painter.fill(trackX, thumbY, right - 1, thumbY + thumbHeight, COLOR_THUMB);
     }
 
     private void drawCell(EditorPainter painter, Cell cell, int x, int y, boolean hovered) {
@@ -486,16 +520,20 @@ public final class ItemPickerPanel {
         int size = EditorLayout.CELL_SIZE;
         boolean picked = chosen.contains(cell.id());
 
-        if (picked) painter.fill(x, y, x + size, y + size, COLOUR_CHOSEN);
-        else if (hovered) painter.fill(x, y, x + size, y + size, COLOUR_HOVERED);
+        if (picked) painter.fill(x, y, x + size, y + size, COLOR_CHOSEN);
+        else if (hovered) painter.fill(x, y, x + size, y + size, COLOR_HOVERED);
 
         ItemStack stack = cell.stack();
-        if (stack.isEmpty()) painter.centeredText(Component.literal("?"), x + size / 2, y + 5, COLOUR_PLACEHOLDER);
+        if (stack.isEmpty()) painter.centeredText(Component.literal("?"), x + size / 2, y + 5, COLOR_PLACEHOLDER);
         else painter.item(stack, x + 1, y + 1);
 
-        if (picked) painter.drawBorder(x, y, x + size, y + size, COLOUR_CHOSEN_BORDER);
+        if (picked) painter.drawBorder(x, y, x + size, y + size, COLOR_CHOSEN_BORDER);
     }
 
     private record Cell(String id, ItemStack stack) {
+
+        String itemId() {
+            return ConfigHandler.memberId(id);
+        }
     }
 }

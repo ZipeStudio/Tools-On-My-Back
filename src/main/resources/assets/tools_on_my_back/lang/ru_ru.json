@@ -7,7 +7,8 @@
 	"${mod_id}.editor.title": "${mod_name} — Редактор",
 	"${mod_id}.editor.entry.empty": "— пусто —",
 	"${mod_id}.editor.entry.more": "и ещё предметов: %s",
-	"${mod_id}.editor.section.entries": "Записи",
+	"${mod_id}.editor.entries.search.hint": "Поиск записей",
+	"${mod_id}.editor.entries.no_match": "Записи не найдены",
 	"${mod_id}.editor.section.picker": "Выбор предмета",
 	"${mod_id}.editor.section.item": "Предмет",
 	"${mod_id}.editor.section.match": "NBT фильтры",
@@ -42,6 +43,8 @@
 
 	"${mod_id}.editor.cape": "Плащ",
 	"${mod_id}.editor.cape.tooltip": "Показывать плащ в превью. Работает, только если плащ у игрока есть.",
+	"${mod_id}.editor.group.previous.tooltip": "Показать на кукле предыдущий предмет этой записи.",
+	"${mod_id}.editor.group.next.tooltip": "Показать на кукле следующий предмет этой записи.",
 	"${mod_id}.editor.settings": "Настройки мода",
 	"${mod_id}.editor.settings.tooltip": "Настройки мода, а не отдельного предмета. Сохраняются с этого экрана.",
 	"${mod_id}.settings.title": "Настройки мода",

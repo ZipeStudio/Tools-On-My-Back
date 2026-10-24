@@ -86,9 +86,9 @@ public final class FloatSlider extends AbstractSliderButton {
                 BORDER_X, BORDER_Y, TEXTURE_W, TEXTURE_H, 0, getHandleTextureY());
         guiGraphics.setColor(1f, 1f, 1f, 1f);
 
-        int colour = this.active ? 0xFFFFFF : 0xA0A0A0;
+        int color = this.active ? 0xFFFFFF : 0xA0A0A0;
         renderScrollingString(guiGraphics, Minecraft.getInstance().font, TEXT_MARGIN,
-                colour | Mth.ceil(this.alpha * 255f) << 24);
+                color | Mth.ceil(this.alpha * 255f) << 24);
     }
     *///?}
 

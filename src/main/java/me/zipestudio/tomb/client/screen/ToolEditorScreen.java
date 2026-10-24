@@ -35,14 +35,16 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 public class ToolEditorScreen extends Screen implements EditorWidgets.Host, ProfileSharePanel.Host {
 
     private static final int FLIP_WIDTH = 90;
     private static final int PICK_WIDTH = 30;
-    private static final int COLOUR_TITLE = 0xFFFFFFFF;
+    private static final int COLOR_TITLE = 0xFFFFFFFF;
     private static final List<String> DISPLAY_VALUES = java.util.Arrays.stream(ItemDisplayContext.values())
             .map(ItemDisplayContext::getSerializedName)
             .toList();
@@ -173,7 +175,8 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
         boolean picking = grid.pickerOpen();
         Column column = layout.leftColumn(painter, leftScroller.scroll());
-        column.heading(TOMBServer.text(picking ? "editor.section.picker" : "editor.section.entries"), true);
+        if (picking) column.heading(TOMBServer.text("editor.section.picker"), true);
+        else buildEntrySearch(column);
 
         int blockHeight = picking
                 ? EditorLayout.ROW_HEIGHT
@@ -194,6 +197,19 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         collecting = null;
     }
 
+    private void buildEntrySearch(Column column) {
+
+        Slot slot = column.full(EditorLayout.OVERLAY_HEIGHT);
+        EditBox search = new EditBox(this.font, slot.x(), slot.y(), slot.width(), slot.height(),
+                TOMBServer.text("editor.items.search"));
+        search.setMaxLength(128);
+        search.setValue(grid.query());
+        search.setResponder(grid::search);
+
+        widgets.hint(search, this.font, "editor.entries.search.hint");
+        place(search);
+    }
+
     private void buildEntryButtons(Column column) {
 
         widgets.button(column.full(), "editor.add_item", this::openPicker);
@@ -212,7 +228,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
     private void buildPreview() {
         preview.layout(layout);
-        preview.buildControls(this::addRenderableWidget, this::updatePreview);
+        preview.buildControls(session.selected(), this::addRenderableWidget, this::updatePreview);
     }
 
     private void buildPropertyColumn() {
@@ -366,12 +382,27 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
     private void applyPicked(ToolEntry entry, String result) {
 
-        List<String> picked = ConfigHandler.itemList(result);
-        if (!picked.isEmpty() && ConfigHandler.stackOf(entry.getItemId()).isEmpty()) {
-            session.assignItem(entry, picker.stackFor(picked.get(0)));
+        List<String> members = ConfigHandler.itemList(result);
+        List<String> before = ConfigHandler.itemList(entry.getScope());
+
+        boolean modelData = false;
+        for (String member : members) {
+            if (!before.contains(member)) modelData |= ItemDiscriminator.hasModelData(picker.stackFor(member));
         }
 
-        if (picked.size() > 1) entry.setScope(result);
+        Set<String> picked = new LinkedHashSet<>(members);
+        if (!members.isEmpty() && ConfigHandler.stackOf(entry.getItemId()).isEmpty()) {
+            session.assignItem(entry, picker.stackFor(members.get(0)));
+            picked.remove(members.get(0));
+
+            Set<String> anchored = new LinkedHashSet<>();
+            anchored.add(entry.getItemId());
+            anchored.addAll(picked);
+            picked = anchored;
+        }
+
+        if (modelData) entry.setMatchModelData(true);
+        if (picked.size() > 1) entry.setScope(ConfigHandler.itemListScope(picked));
         else if (ConfigHandler.isItemList(entry.getScope())) entry.setScope("");
     }
 
@@ -512,7 +543,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
         TOMBClient.PREVIEW_ENTRY = entry;
         TOMBClient.PREVIEW_PLAYER = preview.previewUuid();
-        TOMBClient.PREVIEW_STACK = ConfigHandler.buildStack(entry);
+        TOMBClient.PREVIEW_STACK = ConfigHandler.buildStack(entry, preview.shownItem(entry));
     }
 
     private void refreshActionRow() {
@@ -664,7 +695,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
 
     private void drawForeground(int mouseX, int mouseY, int hoverX, int hoverY) {
 
-        painter.centeredText(this.title, layout.titleCenterX(), layout.titleY(), COLOUR_TITLE);
+        painter.centeredText(this.title, layout.titleCenterX(), layout.titleY(), COLOR_TITLE);
         if (picker.isOpen()) {
             drawPickerForeground(mouseX, mouseY, hoverX, hoverY);
             return;
@@ -690,7 +721,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         scopeDropdown.render(painter, mouseX, mouseY);
 
         if (hoveredCell >= 0) {
-            painter.tooltip(grid.tooltipFor(hoveredCell), mouseX, mouseY);
+            grid.drawTooltip(painter, hoveredCell, mouseX, mouseY);
         }
     }
 
@@ -704,7 +735,7 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
         picker.renderDropdown(painter, mouseX, mouseY);
 
         if (hoveredItem >= 0) {
-            painter.tooltip(picker.tooltipFor(hoveredItem), mouseX, mouseY);
+            picker.drawTooltip(painter, hoveredItem, mouseX, mouseY);
         }
     }
 
