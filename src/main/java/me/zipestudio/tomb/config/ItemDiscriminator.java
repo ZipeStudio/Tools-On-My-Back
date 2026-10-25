@@ -92,14 +92,22 @@ public final class ItemDiscriminator {
     }
 
     public static String capture(ItemStack stack) {
+        return capture(stack, false);
+    }
+
+    public static String captureChanged(ItemStack stack) {
+        return capture(stack, true);
+    }
+
+    private static String capture(ItemStack stack, boolean changedOnly) {
         RegistryAccess registryAccess = registryAccess();
         if (registryAccess == null) return "";
 
         DataComponentPatch.Builder builder = DataComponentPatch.builder();
-        copy(builder, stack, DataComponents.CUSTOM_MODEL_DATA);
-        copy(builder, stack, DataComponents.CUSTOM_NAME);
+        copy(builder, stack, DataComponents.CUSTOM_MODEL_DATA, changedOnly);
+        copy(builder, stack, DataComponents.CUSTOM_NAME, changedOnly);
         //? if >=1.21.4 {
-        copy(builder, stack, DataComponents.ITEM_MODEL);
+        copy(builder, stack, DataComponents.ITEM_MODEL, changedOnly);
         //?}
 
         DataComponentPatch patch = builder.build();
@@ -177,9 +185,13 @@ public final class ItemDiscriminator {
         return builder.build();
     }
 
-    private static <T> void copy(DataComponentPatch.Builder builder, ItemStack stack, DataComponentType<T> type) {
+    private static <T> void copy(DataComponentPatch.Builder builder, ItemStack stack, DataComponentType<T> type,
+                                 boolean changedOnly) {
         T value = stack.get(type);
-        if (value != null) builder.set(type, value);
+        if (value == null) return;
+        if (changedOnly && value.equals(stack.getPrototype().get(type))) return;
+
+        builder.set(type, value);
     }
 
     private static DataComponentPatch decode(String json, RegistryAccess registryAccess) {
@@ -244,6 +256,10 @@ public final class ItemDiscriminator {
         if (modelData != null) out.putInt(CUSTOM_MODEL_DATA, modelData);
 
         return out.isEmpty() ? "" : out.toString();
+    }
+
+    public static String captureChanged(ItemStack stack) {
+        return capture(stack);
     }
 
     public static void applyTo(ItemStack stack, ToolEntry entry) {

@@ -308,7 +308,7 @@ public final class ItemPickerPanel {
         boolean anchor = id.equals(anchorId);
         if (anchor && ItemDiscriminator.sameIdentity(stack, anchorStack())) return id;
 
-        String data = ConfigHandler.encodeComponents(stack);
+        String data = ItemDiscriminator.captureChanged(stack);
         return data.isEmpty() && !anchor ? id : ConfigHandler.member(id, data);
     }
 
