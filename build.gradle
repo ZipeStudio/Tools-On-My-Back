@@ -1,5 +1,3 @@
-import net.lopymine.utils.MossyUtils
-
 plugins {
 	id "net.lopymine.mossy-plugin-core" version "$mossy_plugin_version"
 }
@@ -23,7 +21,6 @@ mossyDependencies {
 
 mossyResources {
 	//expandFiles = ["file pattern"]
-//	customProperty("mossylib_version", MossyUtils.substringBefore(prop("dep.mossylib"), "+"))
 }
 
 String prop(String key) {

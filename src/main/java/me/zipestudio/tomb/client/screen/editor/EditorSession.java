@@ -20,6 +20,8 @@ public final class EditorSession {
 
     private List<ToolEntry> snapshot;
     private boolean savedEnableMod;
+    private boolean savedRenderInFirstPerson;
+    private boolean savedRenderOnOthers;
     private boolean savedRenderWithCape;
     private boolean savedRenderWithElytra;
 
@@ -59,15 +61,23 @@ public final class EditorSession {
 
     public void snapshotGlobals() {
         savedEnableMod = config.isEnableMod();
+        savedRenderInFirstPerson = config.isRenderInFirstPerson();
+        savedRenderOnOthers = config.isRenderOnOthers();
         savedRenderWithCape = config.isRenderWithCape();
         savedRenderWithElytra = config.isRenderWithElytra();
     }
 
+    private boolean globalsDirty() {
+        return config.isEnableMod() != savedEnableMod
+                || config.isRenderInFirstPerson() != savedRenderInFirstPerson
+                || config.isRenderOnOthers() != savedRenderOnOthers
+                || config.isRenderWithCape() != savedRenderWithCape
+                || config.isRenderWithElytra() != savedRenderWithElytra;
+    }
+
     public boolean dirty() {
 
-        if (config.isEnableMod() != savedEnableMod
-                || config.isRenderWithCape() != savedRenderWithCape
-                || config.isRenderWithElytra() != savedRenderWithElytra) return true;
+        if (globalsDirty()) return true;
 
         List<ToolEntry> live = entries();
         if (live.size() != snapshot.size()) return true;
@@ -97,9 +107,7 @@ public final class EditorSession {
 
     public void saveGlobals() {
 
-        if (config.isEnableMod() == savedEnableMod
-                && config.isRenderWithCape() == savedRenderWithCape
-                && config.isRenderWithElytra() == savedRenderWithElytra) return;
+        if (!globalsDirty()) return;
 
         List<ToolEntry> live = entries();
         try {
@@ -114,6 +122,8 @@ public final class EditorSession {
 
     public void restoreGlobals() {
         config.setEnableMod(savedEnableMod);
+        config.setRenderInFirstPerson(savedRenderInFirstPerson);
+        config.setRenderOnOthers(savedRenderOnOthers);
         config.setRenderWithCape(savedRenderWithCape);
         config.setRenderWithElytra(savedRenderWithElytra);
     }

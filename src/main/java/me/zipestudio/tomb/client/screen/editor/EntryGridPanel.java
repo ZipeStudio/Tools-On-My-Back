@@ -7,7 +7,6 @@ import me.zipestudio.tomb.config.ToolEntry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -202,7 +201,7 @@ public final class EntryGridPanel {
         if (!over(mouseX, mouseY)) return false;
 
         int max = Math.max(0, rowCount() - rows);
-        scroll = Mth.clamp(scroll - (int) Math.signum(scrollY), 0, max);
+        scroll = Math.min(Math.max(scroll - (int) Math.signum(scrollY), 0), max);
         return true;
     }
 
@@ -248,7 +247,7 @@ public final class EntryGridPanel {
         double span = trackHeight - thumbHeight;
         double offset = mouseY - (top + 1) - thumbHeight / 2.0;
 
-        scroll = span <= 0 ? 0 : Mth.clamp((int) Math.round(offset / span * max), 0, max);
+        scroll = span <= 0 ? 0 : Math.min(Math.max((int) Math.round(offset / span * max), 0), max);
     }
 
     private void scrollToSelected() {
@@ -261,7 +260,7 @@ public final class EntryGridPanel {
             if (row < scroll) scroll = row;
             if (row >= scroll + rows) scroll = row - rows + 1;
         }
-        scroll = Mth.clamp(scroll, 0, max);
+        scroll = Math.min(Math.max(scroll, 0), max);
     }
 
     private int cellCount() {

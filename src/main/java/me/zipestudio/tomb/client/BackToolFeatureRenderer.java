@@ -9,10 +9,7 @@ import net.minecraft.client.model.player.PlayerModel;
 //? if >=1.21.9 {
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-//?} else if >=1.21.2 {
-/*import net.minecraft.client.renderer.entity.state.PlayerRenderState;
-import net.minecraft.client.renderer.MultiBufferSource;
-*///?} else {
+//?} else {
 /*import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -42,9 +39,7 @@ import org.jetbrains.annotations.Nullable;
 public class BackToolFeatureRenderer
 //? >=1.21.9 {
 <M extends PlayerModel> extends PlayerItemInHandLayer<AvatarRenderState, M> {
-//?} else if >=1.21.2 {
-/*<M extends PlayerModel> extends PlayerItemInHandLayer<PlayerRenderState, M> {
-*///?} else {
+//?} else {
 /*<M extends PlayerModel<AbstractClientPlayer>> extends PlayerItemInHandLayer<AbstractClientPlayer, M> {
 *///?}
 
@@ -52,15 +47,7 @@ public class BackToolFeatureRenderer
     public BackToolFeatureRenderer(RenderLayerParent<AvatarRenderState, M> renderer) {
         super(renderer);
     }
-    //?} else if >=1.21.4 {
-    /*public BackToolFeatureRenderer(RenderLayerParent<PlayerRenderState, M> renderer) {
-        super(renderer);
-    }
-    *///?} else if >=1.21.2 {
-    /*public BackToolFeatureRenderer(RenderLayerParent<PlayerRenderState, M> renderer) {
-        super(renderer, Minecraft.getInstance().getItemRenderer());
-    }
-    *///?} else {
+    //?} else {
     /*public BackToolFeatureRenderer(RenderLayerParent<AbstractClientPlayer, M> renderer) {
         super(renderer, Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer());
     }
@@ -88,6 +75,7 @@ public class BackToolFeatureRenderer
         } else {
             HeldItemContext ctx = TOMBClient.HELD_TOOLS.get(playerEntity.getUUID());
             if (ctx == null || state.isInvisible) return;
+            if (hiddenOnOthers(playerEntity)) return;
 
             if (state.showCape && state.skin.cape() != null && !ConfigHandler.shouldRenderWithCape()) {
                 return;
@@ -110,125 +98,7 @@ public class BackToolFeatureRenderer
         renderStack(state, playerEntity, poseStack, submitNodeCollector, lightCoords, state.mainArm, stack, chestOffset);
         poseStack.popPose();
     }
-    //?} else if >=1.21.9 {
-    /*@Override
-    protected void submitArmWithItem(
-            AvatarRenderState renderState,
-            ItemStackRenderState stackRenderState,
-            HumanoidArm arm,
-            PoseStack poseStack,
-            SubmitNodeCollector nodeCollector,
-            int packedLight
-    ) {
-
-        Player playerEntity = ((PlayerRenderStateWithParent) renderState).tomb$getEntity();
-        if (playerEntity == null) return;
-
-        boolean preview = playerEntity.getUUID().equals(TOMBClient.PREVIEW_PLAYER) && !TOMBClient.PREVIEW_STACK.isEmpty();
-        if (!preview && playerEntity == TOMBClient.PREVIEW_DUMMY) return;
-        ItemStack stack;
-        if (preview) {
-            stack = TOMBClient.PREVIEW_STACK;
-        } else {
-            HeldItemContext ctx = TOMBClient.HELD_TOOLS.get(playerEntity.getUUID());
-            if (ctx == null || renderState.isInvisible) return;
-
-            if (renderState.showCape && renderState.skin.cape() != null && !ConfigHandler.shouldRenderWithCape()) {
-                return;
-            }
-
-            if (renderState.bedOrientation != null) return;
-            if (shouldSkipRendering(renderState)) return;
-
-            stack = ctx.previousMain;
-        }
-        if (stack.isEmpty()) return;
-
-        poseStack.pushPose();
-        this.getParentModel().body.translateAndRotate(poseStack);
-
-        float chestOffset = !renderState.chestEquipment.isEmpty()
-                ? 1.2F
-                : (renderState.showJacket ? 0.50F : 0.3F);
-
-        renderStack(renderState, playerEntity, poseStack, nodeCollector, packedLight, renderState.mainArm, stack, chestOffset);
-        poseStack.popPose();
-    }
-    *///?} else if >=1.21.4 {
-    /*@Override
-    public void renderArmWithItem(PlayerRenderState renderState, ItemStackRenderState itemStackRenderState, HumanoidArm arm, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-
-        Player playerEntity = ((PlayerRenderStateWithParent) renderState).tomb$getEntity();
-        if (playerEntity == null) return;
-
-        boolean preview = playerEntity.getUUID().equals(TOMBClient.PREVIEW_PLAYER) && !TOMBClient.PREVIEW_STACK.isEmpty();
-        if (!preview && playerEntity == TOMBClient.PREVIEW_DUMMY) return;
-        ItemStack stack;
-        if (preview) {
-            stack = TOMBClient.PREVIEW_STACK;
-        } else {
-            HeldItemContext ctx = TOMBClient.HELD_TOOLS.get(playerEntity.getUUID());
-            if (ctx == null || renderState.isInvisible) return;
-
-            if (renderState.showCape && renderState.skin.capeTexture() != null && !ConfigHandler.shouldRenderWithCape()) {
-                return;
-            }
-
-            if (renderState.bedOrientation != null) return;
-            if (shouldSkipRendering(renderState)) return;
-
-            stack = ctx.previousMain;
-        }
-        if (stack.isEmpty()) return;
-
-        poseStack.pushPose();
-        this.getParentModel().body.translateAndRotate(poseStack);
-
-        float chestOffset = !renderState.chestEquipment.isEmpty()
-                ? 1.2F
-                : (renderState.showJacket ? 0.50F : 0.3F);
-
-        renderStack(renderState, playerEntity, poseStack, bufferSource, packedLight, renderState.mainArm, stack, chestOffset);
-        poseStack.popPose();
-    }
-    *///?} else if >=1.21.2 {
-    /*@Override
-    public void renderArmWithItem(PlayerRenderState renderState, @Nullable BakedModel itemModel, ItemStack item, ItemDisplayContext displayContext, HumanoidArm arm, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-
-        Player playerEntity = ((PlayerRenderStateWithParent) renderState).tomb$getEntity();
-        if (playerEntity == null) return;
-
-        boolean preview = playerEntity.getUUID().equals(TOMBClient.PREVIEW_PLAYER) && !TOMBClient.PREVIEW_STACK.isEmpty();
-        if (!preview && playerEntity == TOMBClient.PREVIEW_DUMMY) return;
-        ItemStack stack;
-        if (preview) {
-            stack = TOMBClient.PREVIEW_STACK;
-        } else {
-            HeldItemContext ctx = TOMBClient.HELD_TOOLS.get(playerEntity.getUUID());
-            if (ctx == null || renderState.isInvisible) return;
-
-            if (renderState.showCape && renderState.skin.capeTexture() != null && !ConfigHandler.shouldRenderWithCape()) {
-                return;
-            }
-
-            if (renderState.bedOrientation != null) return;
-            if (shouldSkipRendering(renderState)) return;
-
-            stack = ctx.previousMain;
-        }
-        if (stack.isEmpty()) return;
-
-        poseStack.pushPose();
-        this.getParentModel().body.translateAndRotate(poseStack);
-
-        float chestOffset = !renderState.chestItem.isEmpty()
-                ? 1.2F
-                : (renderState.showJacket ? 0.50F : 0.3F);
-
-        renderStack(renderState, playerEntity, poseStack, bufferSource, packedLight, renderState.mainArm, stack, chestOffset);
-        poseStack.popPose();
-    }
-    *///?} else {
+    //?} else {
     /*@Override
     public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, AbstractClientPlayer livingEntity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
 
@@ -241,6 +111,7 @@ public class BackToolFeatureRenderer
         } else {
             HeldItemContext ctx = TOMBClient.HELD_TOOLS.get(livingEntity.getUUID());
             if (ctx == null || livingEntity.isInvisible()) return;
+            if (hiddenOnOthers(livingEntity)) return;
 
             //? if >=1.21 {
             if (livingEntity.isModelPartShown(PlayerModelPart.CAPE) && livingEntity.getSkin().capeTexture() != null && !ConfigHandler.shouldRenderWithCape()) {
@@ -274,10 +145,7 @@ public class BackToolFeatureRenderer
     //? if >=1.21.9 {
     private void renderStack(AvatarRenderState state, Player holder, PoseStack matrices, SubmitNodeCollector commandQueue,
                              int light, HumanoidArm mainArm, ItemStack stack, float chestOffset) {
-        //?} else if >=1.21.2 {
-    /*private void renderStack(PlayerRenderState state, Player holder, PoseStack matrices, MultiBufferSource commandQueue,
-                             int light, HumanoidArm mainArm, ItemStack stack, float chestOffset) {
-    *///?} else {
+        //?} else {
     /*private void renderStack(AbstractClientPlayer state, Player holder, PoseStack matrices, MultiBufferSource commandQueue,
                              int light, HumanoidArm mainArm, ItemStack stack, float chestOffset) {
     *///?}
@@ -342,16 +210,6 @@ public class BackToolFeatureRenderer
                 commandQueue,
                 light
         );
-        *///?} else if >=1.21.2 {
-        /*Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer().renderItem(
-                ((PlayerRenderStateWithParent) state).tomb$getEntity(),
-                stack,
-                ConfigHandler.getDisplayContext(stack),
-                false,
-                matrices,
-                commandQueue,
-                light
-        );
         *///?} else {
         /*Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer().renderItem(
                 state,
@@ -376,6 +234,10 @@ public class BackToolFeatureRenderer
         return !ConfigHandler.shouldRenderInFirstPerson();
     }
 
+    private static boolean hiddenOnOthers(Player holder) {
+        return holder != Minecraft.getInstance().player && !ConfigHandler.shouldRenderOnOthers();
+    }
+
     private static void rotateDegrees(PoseStack matrices, Axis axis, float degrees) {
         //? if >=26.3 {
         matrices.rotateDegrees(axis, degrees);
@@ -386,9 +248,7 @@ public class BackToolFeatureRenderer
 
     //? if >=1.21.9 {
     private boolean shouldSkipRendering(AvatarRenderState player) {
-    //?} else if >=1.21.2 {
-    /*private boolean shouldSkipRendering(PlayerRenderState player) {
-    *///?} else {
+    //?} else {
     /*private boolean shouldSkipRendering(AbstractClientPlayer player) {
     *///?}
 
@@ -397,9 +257,7 @@ public class BackToolFeatureRenderer
 
         //? if >=1.21.4 {
         return player.chestEquipment.getItem() == Items.ELYTRA;
-        //?} else if >=1.21.2 {
-        /*return player.chestItem.getItem() == Items.ELYTRA;
-        *///?} else {
+        //?} else {
         /*return player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
         *///?}
     }

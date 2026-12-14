@@ -15,7 +15,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -259,7 +258,7 @@ public final class ItemPickerPanel {
             if (needle.isEmpty() || cell.itemId().contains(needle) || nameOf(cell).contains(needle)) shown.add(cell);
         }
 
-        scroll = Mth.clamp(scroll, 0, Math.max(0, rowCount() - rows));
+        scroll = Math.min(Math.max(scroll, 0), Math.max(0, rowCount() - rows));
     }
 
     private List<Cell> source() {
@@ -409,7 +408,7 @@ public final class ItemPickerPanel {
         if (!over(mouseX, mouseY)) return false;
 
         int max = Math.max(0, rowCount() - rows);
-        scroll = Mth.clamp(scroll - (int) Math.signum(scrollY), 0, max);
+        scroll = Math.min(Math.max(scroll - (int) Math.signum(scrollY), 0), max);
         return true;
     }
 
@@ -437,7 +436,7 @@ public final class ItemPickerPanel {
         double span = trackHeight - thumbHeight;
         double offset = mouseY - (top + 1) - thumbHeight / 2.0;
 
-        scroll = span <= 0 ? 0 : Mth.clamp((int) Math.round(offset / span * max), 0, max);
+        scroll = span <= 0 ? 0 : Math.min(Math.max((int) Math.round(offset / span * max), 0), max);
     }
 
     private int cellAt(double mouseX, double mouseY) {

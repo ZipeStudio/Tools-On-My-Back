@@ -740,23 +740,47 @@ public class ToolEditorScreen extends Screen implements EditorWidgets.Host, Prof
     }
 
     //? if >=26.1 {
+    //? if >=26.4 {
     @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    //?} else {
+    /*@Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    *///?}
         boolean blocked = hoverBlocked(mouseX, mouseY);
         int hoverX = blocked ? -1 : mouseX;
         int hoverY = blocked ? -1 : mouseY;
 
         painter.target(graphics);
         painter.drawBackdrops();
-        super.extractRenderState(graphics, hoverX, hoverY, a);
+        //? if >=26.4 {
+        if (blocked) graphics.extractWithoutMouse(() -> super.extractRenderState(graphics));
+        else super.extractRenderState(graphics);
+        //?} else {
+        /*super.extractRenderState(graphics, hoverX, hoverY, a);
+        *///?}
         painter.target(graphics);
 
-        int columnHoverY = inView(hoverY) ? hoverY : -1;
+        //? if >=26.4 {
+        if (inView(hoverY)) drawColumns(graphics);
+        else graphics.extractWithoutMouse(() -> drawColumns(graphics));
+        //?} else {
+        /*int columnHoverY = inView(hoverY) ? hoverY : -1;
         leftScroller.drawWidgets(painter, widget -> widget.extractRenderState(graphics, hoverX, columnHoverY, a));
         rightScroller.drawWidgets(painter, widget -> widget.extractRenderState(graphics, hoverX, columnHoverY, a));
+        *///?}
 
         drawForeground(mouseX, mouseY, hoverX, hoverY);
     }
+
+    //? if >=26.4 {
+    private void drawColumns(GuiGraphicsExtractor graphics) {
+        leftScroller.drawWidgets(painter, widget -> widget.extractRenderState(graphics));
+        rightScroller.drawWidgets(painter, widget -> widget.extractRenderState(graphics));
+    }
+    //?}
     //?} else {
     /*@Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {

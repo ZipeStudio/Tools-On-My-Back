@@ -29,7 +29,7 @@ public class ModSettingsScreen extends Screen {
     @Override
     protected void init() {
         int left = this.width / 2 - ROW_WIDTH / 2;
-        int y = this.height / 2 - 58;
+        int y = this.height / 2 - 70;
 
         addRenderableWidget(new StringWidget(left, y, ROW_WIDTH, 18, this.title, this.font));
 
@@ -40,6 +40,10 @@ public class ModSettingsScreen extends Screen {
         y += ROW_STEP;
         addRenderableWidget(EditorWidgets.plainFlag(row(left, y), "editor.first_person",
                 config.isRenderInFirstPerson(), config::setRenderInFirstPerson));
+
+        y += ROW_STEP;
+        addRenderableWidget(EditorWidgets.plainFlag(row(left, y), "editor.on_others",
+                config.isRenderOnOthers(), config::setRenderOnOthers));
 
         y += ROW_STEP;
         addRenderableWidget(EditorWidgets.plainFlag(row(left, y), "editor.with_cape",

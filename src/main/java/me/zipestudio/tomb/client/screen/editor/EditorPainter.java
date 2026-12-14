@@ -273,13 +273,6 @@ public final class EditorPainter {
         state.lightCoords = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
         graphics.submitEntityRenderState(state, scale, translate, pose, camera, left, top, right, bottom);
     }
-    *///?} else if >=1.21.6 {
-    /*public void entity(LivingEntity entity, float partialTick, boolean crouching, float scale,
-                       Vector3f translate, Quaternionf pose, Quaternionf camera,
-                       int left, int top, int right, int bottom) {
-        InventoryScreen.renderEntityInInventory(graphics, left, top, right, bottom, scale, translate, pose,
-                camera, entity);
-    }
     *///?} else {
     /*public void entity(LivingEntity entity, float partialTick, boolean crouching, float scale,
                        Vector3f translate, Quaternionf pose, Quaternionf camera,

@@ -57,6 +57,8 @@
 	"${mod_id}.editor.with_elytra.tooltip": "Показывать предмет, когда надеты элитры.",
 	"${mod_id}.editor.first_person": "От первого лица",
 	"${mod_id}.editor.first_person.tooltip": "Рисовать свои предметы от первого лица. Имеет смысл только с модами, показывающими ваше тело; во время их анимаций предмет может заезжать в кадр.",
+	"${mod_id}.editor.on_others": "На других игроках",
+	"${mod_id}.editor.on_others.tooltip": "Показывать предметы на спинах других игроков. Выключено — предметы видны только на вашем персонаже.",
 
 	"${mod_id}.editor.item_id": "itemId",
 	"${mod_id}.editor.item_id.hint": "minecraft:diamond_sword",

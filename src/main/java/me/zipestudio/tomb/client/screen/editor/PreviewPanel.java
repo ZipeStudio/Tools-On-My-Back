@@ -12,7 +12,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerModelPart;
@@ -199,7 +198,7 @@ public final class PreviewPanel {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (!over(mouseX, mouseY)) return false;
 
-        zoom =Mth.clamp(zoom + (float) Math.signum(scrollY) * ZOOM_STEP, ZOOM_MIN, ZOOM_MAX);
+        zoom = Math.min(Math.max(zoom + (float) Math.signum(scrollY) * ZOOM_STEP, ZOOM_MIN), ZOOM_MAX);
         return true;
     }
 
@@ -207,7 +206,7 @@ public final class PreviewPanel {
         if (!over(mouseX, mouseY)) return false;
 
         yaw -=(float) dragX;
-        pitch = Mth.clamp(pitch - (float) dragY, -PITCH_LIMIT, PITCH_LIMIT);
+        pitch = Math.min(Math.max(pitch - (float) dragY, -PITCH_LIMIT), PITCH_LIMIT);
         return true;
     }
 
@@ -286,7 +285,7 @@ public final class PreviewPanel {
 
         int boxWidth = right - left;
         int boxHeight = bottom - top;
-        float fitted = Mth.clamp(Math.min(boxHeight * 3f / 7f, boxWidth * 4f / 5f), 45f, 100f);
+        float fitted = Math.min(Math.max(Math.min(boxHeight * 3f / 7f, boxWidth * 4f / 5f), 45f), 100f);
         float scale = fitted * zoom;
 
         long age = System.currentTimeMillis() - bornAt;

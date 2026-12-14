@@ -69,7 +69,7 @@ public final class EditorWidgets {
     public void drawHints(EditorPainter painter, Font font) {
         for (Hint hint : hints) {
             EditBox box = hint.box();
-            if (!box.getValue().isEmpty() || !box.visible) continue;
+            if (!box.getValue().isEmpty() || !box.isVisible()) continue;
 
             int left = box.getX() + 4;
             int right = left + box.getInnerWidth();

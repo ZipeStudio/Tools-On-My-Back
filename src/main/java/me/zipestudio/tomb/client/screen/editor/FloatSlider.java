@@ -46,7 +46,7 @@ public final class FloatSlider extends AbstractSliderButton {
         if (entry == null) return 0.0;
         double fraction = (property.getter().get(entry) - property.min()) / (property.max() - property.min());
 
-        return Mth.clamp(fraction, 0.0, 1.0);
+        return Math.min(Math.max(fraction, 0.0), 1.0);
     }
 
     void nudge(double scrollY) {
@@ -54,7 +54,7 @@ public final class FloatSlider extends AbstractSliderButton {
 
         float step = property.wholeNumbers() ? 1f : 0.01f;
         double delta = (scrollY > 0 ? step : -step) / (property.max() - property.min());
-        this.value = Mth.clamp(this.value + delta, 0.0, 1.0);
+        this.value = Math.min(Math.max(this.value + delta, 0.0), 1.0);
 
         applyValue();
         updateMessage();

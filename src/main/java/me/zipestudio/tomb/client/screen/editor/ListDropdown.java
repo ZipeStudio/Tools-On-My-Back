@@ -3,7 +3,6 @@ package me.zipestudio.tomb.client.screen.editor;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -76,7 +75,7 @@ public final class ListDropdown {
 
     private void scrollToChosen() {
         int at = values.indexOf(chosen);
-        scroll = Mth.clamp(at < 0 ? 0 : at - visibleRows / 2, 0, maxScroll());
+        scroll = Math.min(Math.max(at < 0 ? 0 : at - visibleRows / 2, 0), maxScroll());
     }
 
     private int maxScroll() {
@@ -108,7 +107,7 @@ public final class ListDropdown {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (!over(mouseX, mouseY)) return false;
 
-        scroll = Mth.clamp(scroll - (int) Math.signum(scrollY), 0, maxScroll());
+        scroll = Math.min(Math.max(scroll - (int) Math.signum(scrollY), 0), maxScroll());
         return true;
     }
 

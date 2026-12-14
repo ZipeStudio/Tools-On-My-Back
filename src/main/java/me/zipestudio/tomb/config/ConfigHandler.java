@@ -464,6 +464,10 @@ public class ConfigHandler {
         return leafyConfig.isRenderInFirstPerson();
     }
 
+    public static boolean shouldRenderOnOthers() {
+        return leafyConfig.isRenderOnOthers();
+    }
+
     public static boolean shouldRenderWithElytra() {
         return leafyConfig.isRenderWithElytra();
     }

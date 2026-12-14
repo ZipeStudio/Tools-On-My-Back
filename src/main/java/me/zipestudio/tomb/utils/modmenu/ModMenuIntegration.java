@@ -11,11 +11,20 @@ public class ModMenuIntegration extends AbstractModMenuIntegration {
 	@Override
 	protected Screen createConfigScreen(Screen parent) {
 		if (Minecraft.getInstance().level == null) {
-			TOMBClient.toast(TOMBServer.text("name"), TOMBServer.text("editor.no_world.body"));
-			return parent;
+			return noWorldScreen(parent);
 		}
 
 		return new ToolEditorScreen(parent);
+	}
+
+	private static Screen noWorldScreen(Screen parent) {
+		return new Screen(TOMBServer.text("name")) {
+			@Override
+			protected void init() {
+				TOMBClient.toast(this.title, TOMBServer.text("editor.no_world.body"));
+				TOMBClient.setScreen(parent);
+			}
+		};
 	}
 
 }

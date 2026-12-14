@@ -57,6 +57,8 @@
 	"${mod_id}.editor.with_elytra.tooltip": "Show the item when an elytra is equipped.",
 	"${mod_id}.editor.first_person": "In first person",
 	"${mod_id}.editor.first_person.tooltip": "Draw your own items while in first person. Only matters with mods that show your body there; the item can swing into view during their animations.",
+	"${mod_id}.editor.on_others": "On other players",
+	"${mod_id}.editor.on_others.tooltip": "Show items on the backs of other players. Off means only your own character has them.",
 
 	"${mod_id}.editor.item_id": "itemId",
 	"${mod_id}.editor.item_id.hint": "minecraft:diamond_sword",

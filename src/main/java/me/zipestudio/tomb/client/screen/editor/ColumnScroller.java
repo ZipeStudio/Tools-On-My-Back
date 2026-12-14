@@ -1,7 +1,6 @@
 package me.zipestudio.tomb.client.screen.editor;
 
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +49,12 @@ public final class ColumnScroller {
         painter.endClip();
 
         for (AbstractWidget widget : widgets) {
-            widget.visible = widget.getY() < layout.viewBottom() && widget.getY() + widget.getHeight() > layout.viewTop();
+            boolean shown = widget.getY() < layout.viewBottom() && widget.getY() + widget.getHeight() > layout.viewTop();
+            //? if >=26.4 {
+            widget.setVisible(shown);
+            //?} else {
+            /*widget.visible = shown;
+            *///?}
         }
     }
 
@@ -60,7 +64,7 @@ public final class ColumnScroller {
     }
 
     public boolean clamp() {
-        int clamped = Mth.clamp(scroll, 0, maxScroll());
+        int clamped = Math.min(Math.max(scroll, 0), maxScroll());
         boolean moved = clamped != scroll;
 
         scroll = clamped;
@@ -107,7 +111,7 @@ public final class ColumnScroller {
         if (!dragging || thumb == null) return false;
 
         int track = layout.viewBottom() - layout.viewTop() - thumb[1];
-        int thumbTop = Mth.clamp((int) mouseY - grab - layout.viewTop(), 0, track);
+        int thumbTop = Math.min(Math.max((int) mouseY - grab - layout.viewTop(), 0), track);
 
         return scrollTo(track <= 0 ? 0 : thumbTop * maxScroll() / track);
     }
@@ -120,7 +124,7 @@ public final class ColumnScroller {
 
         painter.scissorOn(frameLeft(), layout.viewTop(), frameRight(), layout.viewBottom());
         for (AbstractWidget widget : widgets) {
-            if (widget.visible) draw.accept(widget);
+            draw.accept(widget);
         }
         painter.scissorOff();
     }
@@ -138,7 +142,7 @@ public final class ColumnScroller {
     }
 
     private boolean scrollTo(int value) {
-        int clamped = Mth.clamp(value, 0, maxScroll());
+        int clamped = Math.min(Math.max(value, 0), maxScroll());
         if (clamped == scroll) return false;
 
         scroll = clamped;
